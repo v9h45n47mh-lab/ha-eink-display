@@ -19,17 +19,21 @@ Basis: `/api/eink_display/device/<entry_id>`. Alle Anfragen brauchen `X-Eink-Key
 
 Die Revision ist ein gekürzter SHA-256-Hash des PNG. Bei unveränderten Bytes wird kein erneuter Panelrefresh ausgelöst. Die Empfängerfirmware übernimmt `loaded_revision` erst nach erfolgreichem Download und dem Displayupdate-Aufruf. Fehlgeschlagene Bestätigungen werden nachgeholt. HTTPS validiert Serverzertifikate; lokale HTTP-Verbindungen benötigen ein vertrauenswürdiges LAN.
 
-Es gibt keinen Screenshotbrowser und kein HA-Langzeittoken auf dem Gerät. ESPHome ist das Firmware-Bauwerkzeug und der Hardwaretreiber; der Device Builder muss während des Betriebs nicht laufen. Die Firmware aus 0.3.0 ist für 0.4.2 unverändert.
+Es gibt keinen Screenshotbrowser und kein HA-Langzeittoken auf dem Gerät. ESPHome ist das Firmware-Bauwerkzeug und der Hardwaretreiber; der Device Builder muss während des Betriebs nicht laufen. Die Firmware aus 0.3.0 ist für 0.5.0 unverändert.
 
-## Zeitplan und Migration in 0.4.0
+## Zeitplan und Migration in 0.5.0
 
-`weekly_schedule` und `exception_schedule` enthalten Intervalle mit `days` (0=Montag bis 6=Sonntag), `start`, `end`, `page`, `alternative_page` und `interval` in Sekunden. `page` erlaubt ausschließlich `fahrplan`, `wetter`, `off`; `alternative_page` erlaubt `fahrplan`, `wetter` oder leer. Gleiche Haupt-/Alternativansicht wird zur leeren Alternative normalisiert. Für `off` sind `interval=null` und `alternative_page=""` verbindlich. Überschneidungen innerhalb eines Plans werden abgelehnt; die Listenreihenfolge beeinflusst die Auflösung nicht.
+`weekly_schedule` und `exception_schedule` enthalten Startpunkte mit `days` (0=Montag bis 6=Sonntag), `start`, `page`, `alternative_page` und `interval` in Sekunden. `start` erlaubt 00:00 bis 23:59. Es wird kein `end` gespeichert. Je Plan und Wochentag werden die Starts chronologisch ausgewertet: Ende ist der nächste Start, zuletzt 24:00. Nur das aufgelöste aktive Intervall enthält ein berechnetes `end`. Die Oberfläche berechnet dieselben Bereiche auch für Entwürfe; bei unterschiedlichen Enden zeigt sie getrennte Tagesgruppen. Vor dem ersten Start greift der nächste Plan in der Priorität. Einträge des Vortags werden nicht fortgesetzt.
+
+`page` erlaubt ausschließlich `fahrplan`, `wetter`, `off`; `alternative_page` erlaubt `fahrplan`, `wetter` oder leer. Gleiche Haupt-/Alternativansicht wird zur leeren Alternative normalisiert. Für `off` sind `interval=null` und `alternative_page=""` verbindlich. Doppelte Startzeiten am selben Wochentag innerhalb desselben Plans werden im Editor und serverseitig abgelehnt. Die Listenreihenfolge beeinflusst die Auflösung nicht.
 
 `exception_calendar` ist eine einzelne Kalenderentität. Ereignisse werden für den gesamten lokalen Tag (mit exklusivem Ende) abgefragt und fünf Minuten zwischengespeichert. Jede Tagesüberschneidung aktiviert die Ausnahmeintervalle. Priorität: passendes Ausnahmeintervall, Wochenplan, Standardanzeige. Manuelle Seitenwahl deaktiviert den Plan, ohne ihn zu löschen. „Zeitplan“ aktiviert ihn erneut.
 
 Jeder 15-Sekunden-Tick löst die aktuelle Regel auf. Wechsel der Regel erzeugen auf aktiven Seiten sofort ein Bild. Die Fälligkeit berücksichtigt Intervallgrenzen, Mitternacht und Zeitumstellung. Ein bereits weißes Display wird nicht erneut gerendert, auch nicht bei manueller Aktualisierung, Akkudaten oder Mitternacht. Zeitplan und Kalender werden weiterhin geprüft, damit das Gerät automatisch zur nächsten aktiven Anzeige zurückkehrt.
 
-`settings_version=4` kennzeichnet das aktuelle Schema. Ältere Optionen werden beim Laden kopiert und migriert: entfernte Seiten werden `off`, die erste frühere Kalenderregel liefert einen Kalender und Ausnahmeintervalle, die bisherige Alternativauswahl liefert je Intervall die erste geeignete alternative Seite. Die Oberfläche zeigt Migrationshinweise, bis der Nutzer speichert. Alte Fast-/Slow-Zeitfenster aus 0.1.0 werden weiterhin konvertiert. Unbekannte oder nicht unterstützte Einstellungen in neuen Schreibanfragen werden abgelehnt.
+`settings_version=5` kennzeichnet das aktuelle Schema. Schema 4 und frühere Optionen ohne Versionsfeld werden beim Laden kopiert und migriert: gespeicherte Endzeiten entfallen, Startzeiten und sonstige Intervalloptionen bleiben erhalten. Dadurch werden ehemalige Lücken bis zum nächsten Start geschlossen und letzte Abschnitte bis Tagesende verlängert. Die Oberfläche fordert daher zum Prüfen und Speichern auf. Der native HA-Optionsdialog migriert bestehende Optionen ebenfalls, bevor er eine geänderte Serveradresse speichert.
+
+Ältere Migrationen bleiben enthalten: entfernte Seiten werden `off`, die erste frühere Kalenderregel liefert einen Kalender und Ausnahmeintervalle, die bisherige Alternativauswahl liefert je Intervall die erste geeignete alternative Seite. Alte Fast-/Slow-Zeitfenster aus 0.1.0 werden als Startpunkte für jeden Taktwechsel konvertiert. Unbekannte oder nicht unterstützte Einstellungen einschließlich manueller Endzeiten in neuen Schreibanfragen werden abgelehnt.
 
 ## Inhalte und Vorschauen
 

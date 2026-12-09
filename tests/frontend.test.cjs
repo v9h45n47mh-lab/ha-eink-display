@@ -7,7 +7,7 @@ const kit=fs.readFileSync('custom_components/eink_display/frontend/family-ui/1.1
 // Evaluate the actual local module bodies together in the DOM test realm.
 const script=kit.replace(/^export /gm,'')+'\nconst escape=escapeHtml;\n'+panel.replace(/^import .*;\n/,'');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-const slot=()=>({days:[0,1,2,3,4,5,6],start:'00:00',end:'23:59',page:'fahrplan',alternative_page:'wetter',interval:300});
+const slot=()=>({days:[0,1,2,3,4,5,6],start:'00:00',page:'fahrplan',alternative_page:'wetter',interval:300});
 async function setup() {
   const dom=new JSDOM('<!doctype html><body></body>',{runScripts:'outside-only',pretendToBeVisual:true,url:'http://ha.test'});
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
@@ -62,11 +62,12 @@ test('train draft survives tabs and polling; save never sends WLAN',async()=>{
 test('interval specifies alternative and weekly rows can move and sort',async()=>{
  const {dom,element,root}=await setup();try{
   nav(root,'schedule');root.querySelector('[data-action="edit-interval"]').click();
-  root.querySelector('#interval-start').value='12:00';root.querySelector('#interval-end').value='16:00';
+  root.querySelector('#interval-start').value='12:00';
+  assert.equal(root.querySelector('#interval-end'),null);
   root.querySelector('#interval-alternative').value='wetter';root.querySelector('#interval-frequency').value='1';
   root.querySelector('[data-action="commit-editor"]').click();
   root.querySelector('[data-action="add-interval"][data-group="weekly"]').click();
-  root.querySelector('#interval-start').value='06:00';root.querySelector('#interval-end').value='08:00';
+  root.querySelector('#interval-start').value='06:00';
   root.querySelector('#interval-alternative').value='';root.querySelector('[data-action="commit-editor"]').click();
   root.querySelector('[data-action="move-interval"][data-group="weekly"][data-index="1"][data-direction="-1"]').click();
   assert.equal(element.draft.weekly_schedule[0].start,'06:00');
@@ -118,8 +119,47 @@ test('battery source is saved and missing telemetry is explained',async()=>{
 test('invalid interval remains open and does not change draft',async()=>{
  const {dom,element,root}=await setup();try{
   nav(root,'schedule');root.querySelector('[data-action="edit-interval"]').click();
-  root.querySelector('#interval-start').value='22:00';root.querySelector('#interval-end').value='06:00';
+  root.querySelector('#interval-start').value='';
   root.querySelector('[data-action="commit-editor"]').click();assert.ok(root.querySelector('#editor').open);
   assert.equal(element.draft.weekly_schedule[0].start,'00:00');
+ }finally{dom.window.close();}
+});
+
+test('range labels derive a different end for each weekday and react to deletion',async()=>{
+ const {dom,element,root}=await setup();try{
+  element.draft.weekly_schedule=[slot(),{...slot(),days:[0],start:'06:00',page:'wetter'},{...slot(),days:[1],start:'08:00',page:'off'}];
+  nav(root,'schedule');
+  assert.match(root.querySelector('#weekly-content').textContent,/Mo · 00:00–06:00/);
+  assert.match(root.querySelector('#weekly-content').textContent,/Di · 00:00–08:00/);
+  assert.match(root.querySelector('#weekly-content').textContent,/Mi, Do, Fr, Sa, So · 00:00–24:00/);
+  root.querySelector('[data-action="delete-interval"][data-index="1"]').click();
+  assert.match(root.querySelector('#weekly-content').textContent,/Mo, Mi, Do, Fr, Sa, So · 00:00–24:00/);
+  root.querySelector('[data-action="edit-interval"][data-index="1"]').click();
+  assert.equal(root.querySelectorAll('input[type="time"]').length,1);
+  change(dom,root.querySelector('#interval-start'),'09:00');
+  assert.match(root.querySelector('#interval-range').textContent,/Di · 09:00–24:00/);
+  root.querySelector('[data-action="commit-editor"]').click();
+  assert.match(root.querySelector('#weekly-content').textContent,/Di · 00:00–09:00/);
+ }finally{dom.window.close();}
+});
+
+test('duplicate starts are blocked locally; separate exception plan remains independent',async()=>{
+ const {dom,element,root,calls}=await setup();try{
+  nav(root,'schedule');
+  root.querySelector('[data-action="copy-interval"][data-group="weekly"]').click();
+  root.querySelector('[data-action="commit-editor"]').click();
+  assert.ok(root.querySelector('#editor').open);
+  assert.match(root.querySelector('#editor-error').textContent,/bereits vorhanden/);
+  assert.equal(element.draft.weekly_schedule.length,1);
+  change(dom,root.querySelector('#interval-start'),'06:00');
+  root.querySelector('[data-action="commit-editor"]').click();
+  assert.match(root.querySelector('#weekly-content').textContent,/00:00–06:00/);
+  root.querySelector('[data-action="add-interval"][data-group="exception"]').click();
+  root.querySelector('[data-action="commit-editor"]').click();
+  assert.match(root.querySelector('#exceptions-content').textContent,/00:00–24:00/);
+  await element.action('save');
+  const saved=calls.find(c=>c.path.endsWith('/settings')).data;
+  assert.equal(saved.settings_version,5);
+  assert.ok([...saved.weekly_schedule,...saved.exception_schedule].every(row=>!Object.hasOwn(row,'end')));
  }finally{dom.window.close();}
 });

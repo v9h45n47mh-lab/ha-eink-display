@@ -1,5 +1,5 @@
 {
-  "settings_version": 4,
+  "settings_version": 5,
   "base_url": "http://homeassistant.local:8123",
   "page": "fahrplan",
   "train_entity": "sensor.vrn_schulbahn",
@@ -52,7 +52,6 @@
         6
       ],
       "start": "00:00",
-      "end": "23:59",
       "page": "fahrplan",
       "interval": 300,
       "alternative_page": "wetter"

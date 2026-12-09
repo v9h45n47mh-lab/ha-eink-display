@@ -1,12 +1,21 @@
 import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, weekdayPicker, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
 
-const VERSION = '0.4.2';
+const VERSION = '0.5.0';
 const pages = {fahrplan:'Fahrplan', wetter:'Wetter', off:'Display aus'};
 const metrics = {temperature:'Temperatur',apparent_temperature:'Gefühlt',humidity:'Luftfeuchte',wind_speed:'Wind',wind_gust_speed:'Windböen',wind_bearing:'Windrichtung',pressure:'Luftdruck',precipitation:'Regen',uv_index:'UV-Index',illuminance:'Helligkeit',custom:'Eigener Messwert'};
 const weekdays = ['Mo','Di','Mi','Do','Fr','Sa','So'];
 const clone = value => JSON.parse(JSON.stringify(value));
 const pageOptions = Object.entries(pages).map(([value,label]) => ({value,label}));
-const freshInterval = () => ({days:[0,1,2,3,4,5,6],start:'00:00',end:'23:59',page:'fahrplan',alternative_page:'wetter',interval:300});
+const freshInterval = () => ({days:[0,1,2,3,4,5,6],start:'00:00',page:'fahrplan',alternative_page:'wetter',interval:300});
+const intervalRanges = (item,rows) => {
+  const groups=new Map();
+  for(const day of [...item.days].sort((a,b)=>a-b)) {
+    const end=rows.filter(other=>other.days.includes(day)&&other.start>item.start).map(other=>other.start).sort()[0]||'24:00';
+    if(!groups.has(end))groups.set(end,[]);
+    groups.get(end).push(weekdays[day]);
+  }
+  return [...groups].map(([end,days])=>`${days.join(', ')} · ${item.start}–${end}`).join('; ');
+};
 
 class EinkDisplayPanel extends HTMLElement {
   constructor() {
@@ -26,6 +35,7 @@ class EinkDisplayPanel extends HTMLElement {
         this.dirty();
       }
       if(target.id==='interval-page') this.offInterval();
+      if(target.id==='interval-start'||target.closest('#interval-days')) this.intervalSummary();
       if(target.name==='page') this.offFallback();
     };
     this.shadowRoot.addEventListener('input', this.inputListener);
@@ -107,9 +117,16 @@ class EinkDisplayPanel extends HTMLElement {
   }
   alternativeOptions() { return [{value:'',label:'Keine'},...pageOptions.filter(p=>p.value!=='off')]; }
   intervals(group) { return group === 'weekly' ? this.draft.weekly_schedule : this.draft.exception_schedule; }
+  intervalSummary() {
+    const root=this.shadowRoot,node=root.getElementById('interval-range');
+    if(!node || this.editing?.kind!=='interval')return;
+    const item={start:root.getElementById('interval-start').value,days:[...root.querySelectorAll('#interval-days input:checked')].map(e=>Number(e.value))};
+    const rows=this.intervals(this.editing.group).filter((_,index)=>index!==this.editing.index);
+    node.textContent=item.start&&item.days.length?'Zeitraum: '+intervalRanges(item,rows):'Startzeit und Wochentage wählen.';
+  }
   planRows(group) {
     const rows=this.intervals(group);
-    return rows.map((item,index)=>row({title:`${item.days.map(day=>weekdays[day]).join(', ')} · ${item.start}–${item.end}`,
+    return rows.map((item,index)=>row({title:intervalRanges(item,rows),
       description:item.page==='off'?'Display aus · keine Aktualisierung':`${pages[item.page]} · alle ${item.interval/60} Minuten · Alternative: ${pages[item.alternative_page]||'keine'}`,trailing:
       iconButton({icon:'edit',label:'Intervall bearbeiten',action:'edit-interval',data:{group,index}})+
       iconButton({icon:'up',label:'Intervall nach oben',action:'move-interval',disabled:index===0,data:{group,index,direction:-1}})+
@@ -124,10 +141,10 @@ class EinkDisplayPanel extends HTMLElement {
       section({id:'weekly',title:'Wochenplan',content:this.planRows('weekly')})+
       section({id:'exceptions',title:'Feiertage und Ferien',content:
         this.entitySelect('exception_calendar','Kalender für Feiertage und Ferien','calendar')+
-        '<p class="hint">Ein Termin in diesem Kalender aktiviert die folgenden Intervalle für den gesamten Tag. Außerhalb dieser Intervalle gilt der Wochenplan.</p>'+this.planRows('exception')})+
+        '<p class="hint">Ein Termin in diesem Kalender aktiviert die folgenden Startzeiten für den gesamten Tag. Vor der ersten Startzeit und an Tagen ohne Eintrag gilt der Wochenplan.</p>'+this.planRows('exception')})+
       notice('Display aus: einmal leeren, danach keine Bildaktualisierung und keine Tastenansicht bis zum nächsten aktiven Intervall. Das Gerät bleibt für den Zeitplan erreichbar.')+
-      notice('Zeiten gelten in '+this._hass.config.time_zone+'. Beginn inklusive, Ende exklusive; 23:59 bedeutet bis Tagesende. Über Nacht zwei Intervalle anlegen. Überschneidungen sind nicht erlaubt. Die Sortierung verändert die Anzeige-Reihenfolge, nicht die Ausführungszeit.')+
-      section({id:'fallback',title:'Außerhalb der Intervalle / manuelle Anzeige',content:
+      notice('Zeiten gelten in '+this._hass.config.time_zone+'. Nur die Startzeit wird eingestellt. Das Ende ist die nächste Startzeit am selben Wochentag, beim letzten Abschnitt 24:00 (Tagesende). Vor der ersten Startzeit gilt die Standardanzeige. Ein ganzer Tag beginnt bei 00:00. Gleiche Startzeiten am selben Tag sind nicht erlaubt. Die Sortierung verändert nur die Listenreihenfolge.')+
+      section({id:'fallback',title:'Standardanzeige / manuelle Anzeige',content:
         this.select('page','Hauptansicht',pageOptions)+'<div id="fallback-options" class="fallback-options">'+
         this.select('alternative_page','Alternative Ansicht über Tasten',this.alternativeOptions())+
         this.input('slow_interval','Aktualisieren alle … Sekunden','number',{min:60,max:86400})+'</div>'});
@@ -231,26 +248,28 @@ class EinkDisplayPanel extends HTMLElement {
     const item = index===null ? freshInterval() : clone(this.intervals(group)[index]);
     this.editing={kind:'interval',group,index:copy?null:index};
     this.openEditor('Zeitintervall',weekdayPicker({id:'interval-days',values:item.days})+
-      '<div class="eink-editor-grid">'+field({id:'interval-start',label:'Von',type:'time',value:item.start})+
-      field({id:'interval-end',label:'Bis',type:'time',value:item.end,hint:'23:59 = bis Tagesende'})+
-      selectField({id:'interval-page',label:'Hauptansicht',value:item.page,options:pageOptions})+'</div><div id="interval-options" class="interval-options">'+
+      '<div class="eink-editor-grid">'+field({id:'interval-start',label:'Startzeit',type:'time',value:item.start})+
+      selectField({id:'interval-page',label:'Hauptansicht',value:item.page,options:pageOptions})+'</div><p id="interval-range" class="hint" aria-live="polite"></p><p class="hint">Das Ende ergibt sich automatisch aus der nächsten Startzeit je Wochentag, zuletzt bis 24:00.</p><div id="interval-options" class="interval-options">'+
       selectField({id:'interval-alternative',label:'Alternative Ansicht über Tasten',value:item.alternative_page,options:this.alternativeOptions()})+
       field({id:'interval-frequency',label:'Aktualisieren alle … Minuten',type:'number',value:item.interval?item.interval/60:5,min:1,max:1440,step:1})+'</div>');
   }
   openEditor(title,content) {
     this.shadowRoot.querySelector('#dialogs').innerHTML=dialog({id:'editor',title,content:content+'<div id="editor-error"></div>',actions:button({label:'Abbrechen',action:'cancel-editor'})+button({label:'Übernehmen',action:'commit-editor',variant:'primary'})});
-    this.shadowRoot.querySelector('#editor').showModal(); this.offInterval();
+    this.shadowRoot.querySelector('#editor').showModal(); this.offInterval(); this.intervalSummary();
   }
   commitEditor() {
     const root=this.shadowRoot, value=id=>root.getElementById(id).value;
     const checked=id=>[...root.getElementById(id).querySelectorAll('input[type="checkbox"]:checked')].map(e=>e.value);
     const editor=this.editing;
     if(editor.kind==='interval') {
-      const item={days:checked('interval-days').map(Number),start:value('interval-start'),end:value('interval-end'),page:value('interval-page'),alternative_page:value('interval-page')==='off'?'':value('interval-alternative'),interval:value('interval-page')==='off'?null:Number(value('interval-frequency'))*60};
-      if(!item.days.length || !item.start || !item.end || item.start>=item.end || (item.page!=='off'&&(!Number.isInteger(item.interval)||item.interval<60||item.interval>86400))) {
-        root.getElementById('editor-error').innerHTML=notice('Tage, gültige Zeiten und Aktualisierung zwischen 1 und 1440 Minuten angeben.',{error:true}); return;
+      const item={days:checked('interval-days').map(Number),start:value('interval-start'),page:value('interval-page'),alternative_page:value('interval-page')==='off'?'':value('interval-alternative'),interval:value('interval-page')==='off'?null:Number(value('interval-frequency'))*60};
+      if(!item.days.length || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item.start) || (item.page!=='off'&&(!Number.isInteger(item.interval)||item.interval<60||item.interval>86400))) {
+        root.getElementById('editor-error').innerHTML=notice('Tage, gültige Startzeit und Aktualisierung zwischen 1 und 1440 Minuten angeben.',{error:true}); return;
       }
       const rows=this.intervals(editor.group);
+      if(rows.some((other,index)=>index!==editor.index&&other.start===item.start&&other.days.some(day=>item.days.includes(day)))) {
+        root.getElementById('editor-error').innerHTML=notice('Diese Startzeit ist an mindestens einem gewählten Wochentag bereits vorhanden.',{error:true});return;
+      }
       if(editor.index===null) rows.push(item); else rows[editor.index]=item;
     } else if(editor.kind==='weather') {
       const item={metric:value('weather-metric'),entity:value('weather-sensor'),label:value('weather-label').trim(),decimals:Number(value('weather-decimals'))};
@@ -277,7 +296,7 @@ class EinkDisplayPanel extends HTMLElement {
     if(action==='edit-interval' || action==='copy-interval') return this.openInterval(data.group,Number(data.index),action==='copy-interval');
     if(action==='delete-interval') {this.intervals(data.group).splice(Number(data.index),1);this.render();return;}
     if(action==='move-interval'){const rows=this.intervals(data.group),index=Number(data.index),target=index+Number(data.direction);if(target>=0&&target<rows.length){const [item]=rows.splice(index,1);rows.splice(target,0,item);}this.render();return;}
-    if(action==='sort-intervals'){this.intervals(data.group).sort((a,b)=>Math.min(...a.days)-Math.min(...b.days)||a.start.localeCompare(b.start)||a.end.localeCompare(b.end));this.render();return;}
+    if(action==='sort-intervals'){this.intervals(data.group).sort((a,b)=>Math.min(...a.days)-Math.min(...b.days)||a.start.localeCompare(b.start));this.render();return;}
     if(action==='commit-editor') return this.commitEditor();
     if(action==='cancel-editor') return this.shadowRoot.querySelector('#editor').close();
     if(action==='reload') return this.load();

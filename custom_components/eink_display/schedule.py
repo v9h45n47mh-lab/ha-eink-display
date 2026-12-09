@@ -6,22 +6,20 @@ from datetime import datetime, timedelta
 from .const import PAGES
 
 
-def minute(value, end=False):
+def minute(value):
     if not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
         raise ValueError("Zeiten bitte als HH:MM zwischen 00:00 und 23:59 eingeben.")
-    # The UI's last minute means the end of the day, without a 23:59 gap.
-    return 1440 if end and value == "23:59" else int(value[:2]) * 60 + int(value[3:])
+    return int(value[:2]) * 60 + int(value[3:])
 
 
 def validate_rows(rows):
     if not isinstance(rows, list) or len(rows) > 100:
         raise ValueError("Höchstens 100 Zeitintervalle pro Plan.")
-    occupied = [[] for _ in range(7)]
+    occupied = [set() for _ in range(7)]
     for row in rows:
         if not isinstance(row, dict) or set(row) != {
             "days",
             "start",
-            "end",
             "page",
             "interval",
             "alternative_page",
@@ -36,11 +34,7 @@ def validate_rows(rows):
             or len(set(days)) != len(days)
         ):
             raise ValueError("Mindestens einen gültigen Wochentag auswählen.")
-        start, end = minute(row["start"]), minute(row["end"], end=True)
-        if start >= end:
-            raise ValueError(
-                "Das Ende muss nach dem Beginn liegen. Über Nacht zwei Intervalle anlegen."
-            )
+        start = minute(row["start"])
         if not isinstance(row["page"], str) or row["page"] not in PAGES:
             raise ValueError("Bitte einen gültigen Inhalt auswählen.")
         if row["alternative_page"] not in ("", "fahrplan", "wetter"):
@@ -54,13 +48,9 @@ def validate_rows(rows):
         ):
             raise ValueError("Aktualisierung: ganze Sekunden zwischen 60 und 86400.")
         for day in days:
-            if any(
-                start < other_end and end > other_start for other_start, other_end in occupied[day]
-            ):
-                raise ValueError(
-                    "Zeitintervalle desselben Plans dürfen sich an einem Tag nicht überschneiden."
-                )
-            occupied[day].append((start, end))
+            if start in occupied[day]:
+                raise ValueError("Eine Startzeit darf pro Wochentag und Plan nur einmal vorkommen.")
+            occupied[day].add(start)
 
 
 def validate_plan(data):
@@ -74,17 +64,14 @@ def migrate_windows(settings, windows):
     """Preserve v0.1's page and fast/slow times in the new visible editor."""
     edges = sorted({0, 1440, *(edge for pair in windows for edge in pair)})
     rows = []
-    for start, end in zip(edges, edges[1:]):
+    for start in edges[:-1]:
         active = any(a <= start < b if a < b else start >= a or start < b for a, b in windows)
         interval = settings["fast_interval"] if active else settings["slow_interval"]
-        if rows and rows[-1]["interval"] == interval:
-            rows[-1]["end"] = "23:59" if end == 1440 else f"{end // 60:02}:{end % 60:02}"
-        else:
+        if not rows or rows[-1]["interval"] != interval:
             rows.append(
                 {
                     "days": list(range(7)),
                     "start": f"{start // 60:02}:{start % 60:02}",
-                    "end": "23:59" if end == 1440 else f"{end // 60:02}:{end % 60:02}",
                     "page": settings["page"],
                     "interval": interval,
                     "alternative_page": settings["alternative_page"],
@@ -118,15 +105,14 @@ def exception_active(calendar, events, now):
 
 def matching_row(rows, now):
     current = now.hour * 60 + now.minute
-    return next(
-        (
-            row
-            for row in rows
-            if now.weekday() in row["days"]
-            and minute(row["start"]) <= current < minute(row["end"], end=True)
-        ),
-        None,
+    today = sorted(
+        (row for row in rows if now.weekday() in row["days"]), key=lambda row: row["start"]
     )
+    for index, row in enumerate(today):
+        end = today[index + 1]["start"] if index + 1 < len(today) else "24:00"
+        if minute(row["start"]) <= current and (end == "24:00" or current < minute(end)):
+            return {**row, "end": end}
+    return None
 
 
 def resolve(now, settings, events):
@@ -168,12 +154,7 @@ def plan_due(now, settings, selection, events=None):
         day = now.date() + timedelta(days=day_delta)
         edges = {0, 1440}
         if settings["schedule_enabled"]:
-            edges |= {
-                minute(row[key], end=key == "end")
-                for row in rows
-                if day.weekday() in row["days"]
-                for key in ("start", "end")
-            }
+            edges |= {minute(row["start"]) for row in rows if day.weekday() in row["days"]}
         for edge in edges:
             for fold in (0, 1):
                 boundary = datetime(day.year, day.month, day.day, tzinfo=now.tzinfo) + timedelta(

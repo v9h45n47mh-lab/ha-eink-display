@@ -14,11 +14,10 @@ from custom_components.eink_display.settings import validate
 TZ = ZoneInfo("Europe/Berlin")
 
 
-def slot(start="00:00", end="23:59", page="fahrplan", interval=300, days=None):
+def slot(start="00:00", page="fahrplan", interval=300, days=None):
     return dict(
         days=list(range(7)) if days is None else days,
         start=start,
-        end=end,
         page=page,
         interval=interval,
         alternative_page="wetter" if page == "fahrplan" else "fahrplan" if page == "wetter" else "",
@@ -56,8 +55,9 @@ def test_legacy_intervals_migrate_without_changing_cadence():
 def test_day_specific_intervals_boundaries_and_fallback():
     settings = config(
         weekly_schedule=[
-            slot("06:00", "08:00", interval=60, days=[2]),
-            slot("08:00", "17:00", page="wetter", days=[2]),
+            slot("06:00", interval=60, days=[2]),
+            slot("08:00", page="wetter", days=[2]),
+            slot("17:00", page="off", days=[2]),
         ],
         page="off",
     )
@@ -78,12 +78,12 @@ def test_day_specific_intervals_boundaries_and_fallback():
         [slot(days=[True])],
         [slot(days=[7])],
         [slot(days=[1, 1])],
-        [slot("22:00", "06:00")],
-        [slot("00:00", "24:00")],
+        [slot("24:00")],
+        [slot("6:00")],
         [slot(interval=True)],
         [slot(interval=59)],
         [slot(page="oops")],
-        [slot(), slot("06:00", "08:00")],
+        [slot(), slot()],
     ],
 )
 def test_reject_ambiguous_or_malformed_intervals(bad):
@@ -94,8 +94,8 @@ def test_reject_ambiguous_or_malformed_intervals(bad):
 def test_disjoint_days_and_adjacent_intervals_are_valid():
     config(
         weekly_schedule=[
-            slot("00:00", "08:00", days=[0]),
-            slot("08:00", "23:59", days=[0]),
+            slot("00:00", days=[0]),
+            slot("08:00", days=[0]),
             slot(days=[1]),
         ]
     )
@@ -122,10 +122,10 @@ def test_single_calendar_exclusive_end_and_whole_day_scope():
     assert exception_active(settings["exception_calendar"], timed, now)
 
 
-def test_calendar_gaps_return_to_weekly_plan():
+def test_before_first_exception_start_uses_weekly_plan():
     settings = config(
         exception_calendar="calendar.schulfreie_tage",
-        exception_schedule=[slot("12:00", "16:00", page="wetter")],
+        exception_schedule=[slot("12:00", page="wetter")],
     )
     now = datetime(2026, 12, 9, 7, tzinfo=TZ)
     events = {"calendar.schulfreie_tage": [{"start": "2026-12-09", "end": "2026-12-10"}]}
@@ -134,7 +134,7 @@ def test_calendar_gaps_return_to_weekly_plan():
 
 
 def test_plan_rechecks_at_boundaries_midnight_and_dst():
-    settings = config(weekly_schedule=[slot("06:00", "08:00", interval=86400)])
+    settings = config(weekly_schedule=[slot("06:00", interval=86400)])
     now = datetime(2026, 12, 9, 5, 59, 45, tzinfo=TZ)
     assert plan_due(now, settings, resolve(now, settings, {})) - now.timestamp() == 15
     now = now.replace(hour=23, minute=59, second=50)
@@ -201,16 +201,16 @@ async def test_manual_selection_pauses_plan_and_can_resume(runtime):
 
 def test_cadence_anchors_to_local_interval_start_not_utc():
     now = datetime(2026, 12, 9, 6, 0, tzinfo=TZ)
-    settings = config(weekly_schedule=[slot("06:00", "16:00", interval=7200)])
+    settings = config(weekly_schedule=[slot("06:00", interval=7200)])
     assert plan_due(now, settings, resolve(now, settings, {})) == now.replace(hour=8).timestamp()
 
 
 def test_unrelated_day_or_inactive_calendar_does_not_add_refresh():
     now = datetime(2026, 12, 9, 5, 29, tzinfo=TZ)
     settings = config(
-        weekly_schedule=[slot("05:30", "08:00", days=[0])],
+        weekly_schedule=[slot("05:30", days=[0])],
         exception_calendar="calendar.schulfreie_tage",
-        exception_schedule=[slot("05:30", "08:00")],
+        exception_schedule=[slot("05:30")],
         slow_interval=7200,
     )
     # Wednesday: Monday and an inactive holiday must not insert a 05:30 refresh.

@@ -27,7 +27,7 @@ def windows(value):
 
 
 def migration_notes(value):
-    if value.get("settings_version") == 4:
+    if value.get("settings_version") == 5:
         return []
     notes = []
     if any(
@@ -40,13 +40,25 @@ def migration_notes(value):
         notes.append(
             "Feiertage/Ferien verwenden jetzt einen Kalender. Kalender und Intervalle der ersten bisherigen Regel wurden übernommen; bitte prüfen und speichern."
         )
+    if any(
+        "end" in row
+        for key in ("weekly_schedule", "exception_schedule")
+        for row in value.get(key, [])
+    ):
+        notes.append(
+            "Der Zeitplan verwendet jetzt nur Startzeiten. Bisherige Endzeiten entfallen; "
+            "Abschnitte gelten bis zum nächsten Start am selben Tag, zuletzt bis Tagesende. "
+            "Bitte die angezeigten Intervalle prüfen und speichern."
+        )
     return notes
 
 
 def migrate_options(value):
     data = deepcopy(value)
-    if data.get("settings_version") == 4:
+    if data.get("settings_version") == 5:
         return data
+    if data.get("settings_version") not in (None, 4):
+        raise ValueError("Unbekannte Einstellungsversion.")
     alternatives = data.pop("alternative_pages", ["wetter"])
     rules = data.pop("calendar_rules", [])
     first = rules[0] if rules else {}
@@ -56,6 +68,7 @@ def migrate_options(value):
         data.pop(key, None)
 
     def adapt(row):
+        row.pop("end", None)
         if row.get("page") in ("text", "kalender", "auto"):
             row["page"] = "off"
         row.setdefault(
@@ -83,7 +96,7 @@ def migrate_options(value):
             "",
         ),
     )
-    data["settings_version"] = 4
+    data["settings_version"] = 5
     return data
 
 
@@ -136,7 +149,7 @@ def validate(value, *, migrate=False):
     ):
         if data[key] and not re.fullmatch(domain + r"\.[a-z0-9_]+", data[key]):
             raise ValueError(f"Ungültige Entität: {key}")
-    if data["settings_version"] != 4:
+    if data["settings_version"] != 5:
         raise ValueError("Unbekannte Einstellungsversion.")
     if not 1 <= len(data["train_title"].strip()) <= 80:
         raise ValueError("Fahrplantitel: 1 bis 80 Zeichen.")

@@ -1,3 +1,13 @@
+# In Version 0.5.0 umgesetzt
+
+- Zeitintervall-Editor mit ausschließlich Startzeit; Ende automatisch aus dem nächsten Start am selben Wochentag, zuletzt bis 24:00.
+- Vollständige Zeiträume in der Liste und als Vorschau im Editor; unterschiedliche Endzeiten gemeinsamer Wochentage werden getrennt angezeigt.
+- Hinzufügen, Bearbeiten und Löschen berechnet die Bereiche neu. Sortieren verändert weiterhin nur die Reihenfolge der Liste.
+- Wochenplan und Feiertags-/Ferienplan werden getrennt berechnet; doppelte Starts am selben Tag innerhalb eines Plans werden abgelehnt.
+- Vor dem ersten Wochenplan-Start gilt die Standardanzeige, vor dem ersten Ausnahme-Start der Wochenplan.
+- Bestehende Startzeiten und Intervalloptionen bleiben erhalten; alte Endzeiten entfallen. Migrationshinweis zum Prüfen und Speichern der neu berechneten Zeiträume.
+- Empfängerfirmware ab 0.3.0 bleibt kompatibel; kein erneutes Flashen nötig.
+
 # In Version 0.4.2 angepasst
 
 - Fahrplan: „Stand: HH:MM“ zeigt den letzten VRN-Abruf; kein Datum und keine zusätzliche Angabe in der Fußzeilenmitte. Ohne Abrufzeit „Stand: –“.

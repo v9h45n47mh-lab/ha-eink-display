@@ -63,7 +63,7 @@ class OptionsFlow(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             try:
-                options = validate({**self.config_entry.options, **user_input})
+                options = validate({**self.config_entry.options, **user_input}, migrate=True)
             except ValueError:
                 errors["base"] = "invalid_config"
             else:

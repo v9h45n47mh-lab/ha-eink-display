@@ -156,12 +156,12 @@ async def test_off_interval_and_calendar_resume(runtime, now):
     off = {
         "days": list(range(7)),
         "start": "12:00",
-        "end": "16:00",
         "page": "off",
         "interval": 60,
         "alternative_page": "",
     }
-    runtime.settings = validate({"page": "fahrplan", "weekly_schedule": [off]})
+    resume = {**off, "start": "16:00", "page": "fahrplan", "interval": 300}
+    runtime.settings = validate({"page": "fahrplan", "weekly_schedule": [off, resume]})
     with patch("custom_components.eink_display.runtime.dt_util.utcnow", return_value=now):
         await runtime.ensure()
     assert runtime.page == "off"
@@ -172,7 +172,7 @@ async def test_off_interval_and_calendar_resume(runtime, now):
         await runtime.ensure()
     assert runtime.page == "fahrplan"
     runtime.settings["exception_calendar"] = "calendar.free"
-    runtime.settings["exception_schedule"] = [off]
+    runtime.settings["exception_schedule"] = [off, resume]
     events = {"calendar.free": [{"start": "2026-12-09", "end": "2026-12-10"}]}
     from custom_components.eink_display.schedule import resolve
 
@@ -207,11 +207,17 @@ async def test_plan_boundary_ends_alternative(runtime, now):
                 {
                     "days": list(range(7)),
                     "start": "00:00",
-                    "end": "13:01",
                     "page": "fahrplan",
                     "interval": 300,
                     "alternative_page": "wetter",
-                }
+                },
+                {
+                    "days": list(range(7)),
+                    "start": "13:01",
+                    "page": "off",
+                    "interval": None,
+                    "alternative_page": "",
+                },
             ],
         }
     )

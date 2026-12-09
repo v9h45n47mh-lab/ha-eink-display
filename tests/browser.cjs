@@ -38,8 +38,9 @@ try{
   await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/overview-${width}-${dark?'dark':'light'}.png`,fullPage:true});
   await page.getByRole('button',{name:'Zeitplan',exact:true}).click();
   await page.getByRole('button',{name:'Intervall bearbeiten',exact:true}).first().click();
-  await page.getByLabel('Von',{exact:true}).fill('06:00');
-  await page.locator('#interval-end').fill('08:00');
+  await page.getByLabel('Startzeit',{exact:true}).fill('06:00');
+  assert.equal(await page.locator('#interval-end').count(),0);
+  assert.match(await page.locator('#interval-range').textContent(),/06:00–24:00/);
   await page.locator('#interval-page').selectOption('fahrplan');
   await page.locator('#interval-alternative').selectOption('wetter');
   await page.locator('#interval-frequency').fill('1');
@@ -51,10 +52,12 @@ try{
   assert.ok(!(await page.locator('#interval-options').isVisible()));
   await page.getByRole('button',{name:'Übernehmen',exact:true}).click();
   await page.locator('[data-action="add-interval"][data-group="weekly"]').click();
-  await page.locator('#interval-start').fill('12:00');await page.locator('#interval-end').fill('16:00');
+  await page.locator('#interval-start').fill('12:00');
   await page.getByRole('button',{name:'Übernehmen',exact:true}).click();
   await page.locator('[data-action="move-interval"][data-group="weekly"][data-index="1"][data-direction="-1"]').click();
   await page.locator('[data-action="sort-intervals"][data-group="weekly"]').click();
+  assert.match(await page.locator('#weekly-content').textContent(),/06:00–12:00/);
+  assert.match(await page.locator('#weekly-content').textContent(),/12:00–24:00/);
   await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/schedule-${width}-${dark?'dark':'light'}.png`,fullPage:true});
   await page.getByRole('button',{name:'Wetter',exact:true}).click();
   await page.locator('#weather_title').fill('Wetterstation Garten');
@@ -79,6 +82,7 @@ try{
   await page.getByRole('button',{name:'Änderungen speichern',exact:true}).click();
   await page.getByRole('button',{name:'Gespeichert',exact:true}).waitFor();
   const saved=await page.evaluate(()=>window.saved);
+  assert.ok(saved.weekly_schedule.every(row=>!Object.hasOwn(row,'end')));
   assert.equal(saved.weekly_schedule[0].interval,60);assert.equal(saved.weekly_schedule[0].page,'fahrplan');assert.equal(saved.weekly_schedule[0].alternative_page,'wetter');
   assert.equal(saved.exception_calendar,'calendar.schulfreie_tage');assert.equal(saved.train_title,'Schulweg');assert.equal(saved.train_max_connections,2);assert.equal(saved.battery_entity,'sensor.eink_battery');
   assert.equal(saved.weather_fields[0].entity,'sensor.station_temperature');assert.equal(saved.weather_layout,'grid');assert.equal(saved.exception_schedule[0].page,'off');assert.deepEqual(errors,[]);await page.close();

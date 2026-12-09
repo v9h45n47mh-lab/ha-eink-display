@@ -1,7 +1,7 @@
 """Constants for E-Ink Display Manager."""
 
 DOMAIN = "eink_display"
-VERSION = "0.4.2"
+VERSION = "0.5.0"
 NAME = "E-Ink Display Manager"
 PAGES = {
     "fahrplan": "Fahrplan",
@@ -9,7 +9,7 @@ PAGES = {
     "off": "Display aus",
 }
 DEFAULTS = {
-    "settings_version": 4,
+    "settings_version": 5,
     "base_url": "http://homeassistant.local:8123",
     "page": "fahrplan",
     "train_entity": "sensor.vrn_schulbahn",
@@ -39,7 +39,6 @@ DEFAULTS = {
         {
             "days": list(range(7)),
             "start": "00:00",
-            "end": "23:59",
             "page": "fahrplan",
             "interval": 300,
             "alternative_page": "wetter",

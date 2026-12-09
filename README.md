@@ -2,7 +2,7 @@
 
 Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan und Wetter werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
 
-**Version 0.4.2 – kompaktere Fahrplananzeige mit VRN-Abrufzeit unter „Stand“.** Alternative Ansicht je Zeitintervall, sortierbarer Wochenplan, Fahrplan- und Wettereditor bleiben enthalten. Lokale Oberfläche mit HA UI Kit 1.18.1. Geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware aus 0.3.0 bleibt unverändert und kann weiterverwendet werden. Details: [Prüfprotokoll](docs/validation.md).
+**Version 0.5.0 – Zeitpläne nur mit Startzeiten; das Ende wird automatisch berechnet.** Die Übersicht zeigt weiterhin die vollständigen Intervalle. Alternative Ansicht je Zeitintervall, sortierbarer Wochenplan, Fahrplan- und Wettereditor bleiben enthalten. Lokale Oberfläche mit HA UI Kit 1.18.1. Geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware aus 0.3.0 bleibt unverändert und kann weiterverwendet werden. Details: [Prüfprotokoll](docs/validation.md).
 
 ![Fahrplan mit Beispieldaten](docs/previews/fahrplan.png)
 
@@ -57,31 +57,33 @@ Das E1001 braucht weiterhin eine Gerätefirmware, die WLAN und das Panel ansteue
 5. Einmal installieren. Beim Umstieg von einer bisherigen Firmware am einfachsten **per USB**. Für eine drahtlose Erstinstallation muss das OTA-Passwort noch zu der derzeit auf dem Display installierten Firmware passen; danach gilt das Passwort aus der neuen Datei.
 6. Im Manager prüfen, ob **Display zuletzt verbunden** und anschließend **Bild vom Gerät bestätigt** erscheinen.
 
-Inhalte, Schriftgröße, Seiten und Zeitplan werden anschließend ausschließlich in Home Assistant geändert. Bei Änderungen der HA-Serveradresse, des Geräteschlüssels oder neuen Gerätefunktionen muss die Empfängerkonfiguration angepasst werden. Die Empfängerfirmware ab 0.3.0 meldet den Akkustand und verwendet die unten beschriebene Tastenbelegung. Für 0.4.0 ist kein weiteres Firmwareupdate nötig. Mit älterer Firmware kann für die Akkuanzeige ein vorhandener HA-Sensor gewählt werden; für die neue Tastenbelegung ist weiterhin ein Firmwareupdate nötig.
+Inhalte, Schriftgröße, Seiten und Zeitplan werden anschließend ausschließlich in Home Assistant geändert. Bei Änderungen der HA-Serveradresse, des Geräteschlüssels oder neuen Gerätefunktionen muss die Empfängerkonfiguration angepasst werden. Die Empfängerfirmware ab 0.3.0 meldet den Akkustand und verwendet die unten beschriebene Tastenbelegung. Für 0.5.0 ist kein weiteres Firmwareupdate nötig. Mit älterer Firmware kann für die Akkuanzeige ein vorhandener HA-Sensor gewählt werden; für die neue Tastenbelegung ist weiterhin ein Firmwareupdate nötig.
 
 Die YAML-Datei enthält einen nur für dieses Display gültigen Zugriffsschlüssel, eine ESPHome-API-Verschlüsselung und ein OTA-Passwort. Nicht öffentlich hochladen. Für die HA-Bilder ist kein weitreichendes Home-Assistant-Zugriffstoken erforderlich. Die Geräteendpunkte akzeptieren ausschließlich den passenden `X-Eink-Key`-Header.
 
 ## Aktualisierungszeiten und Datenalter
 
-Bei neuen Displays ist **Mo–So 00:00–23:59, Fahrplan, alle fünf Minuten** vorbelegt. Bestehende Einstellungen aus 0.1.0 werden in entsprechende Wochenplan-Intervalle übertragen; beispielsweise bleiben 06–08 und 12–16 Uhr minütlich erhalten.
+Bei neuen Displays ist **Mo–So ab 00:00, Fahrplan, alle fünf Minuten** vorbelegt. Angezeigt wird **00:00–24:00**. Alte Fast-/Slow-Zeitfenster aus 0.1.0 werden in Startzeiten übertragen; beispielsweise bleiben 06–08 und 12–16 Uhr minütlich erhalten.
 
 Im Reiter **Zeitplan** ein Intervall bearbeiten oder hinzufügen:
 
 - Einen oder mehrere Wochentage auswählen.
-- Beginn und Ende setzen; Beginn inklusive, Ende exklusive. **23:59 steht für Tagesende**, einschließlich der letzten Minute. Für die Nacht zwei Intervalle über die jeweiligen Tage verteilen.
+- Nur die **Startzeit** setzen. Das Ende ist automatisch die nächste Startzeit am selben Wochentag im selben Plan; der letzte Abschnitt endet um **24:00**. Die Übersicht und die Vorschau im Editor zeigen den gesamten Zeitraum. Ein Start um **23:59** gilt tatsächlich erst ab dieser Minute.
 - **Fahrplan**, **Wetter** oder **Display aus** als Hauptansicht auswählen.
 - Optional **Fahrplan** oder **Wetter** als **alternative Ansicht über Tasten** wählen; sie gilt genau für dieses Intervall. Ohne Auswahl haben die weißen Tasten in diesem Intervall keine Funktion.
 - Aktualisierung in Minuten angeben (1 bis 1440). Bei **Display aus** werden Aktualisierung und alternative Ansicht ausgeblendet: das Panel wird einmal geleert und anschließend bis zum nächsten aktiven Inhalt nicht erneut beschrieben. Auch die grüne Taste und neue Akkudaten erzeugen dann kein neues Bild.
-- Die Pfeile verschieben Intervalle; **Nach Zeit sortieren** ordnet nach erstem Wochentag, Beginn und Ende. Diese Sortierung ändert die Listenansicht, nicht die Ausführungszeit.
+- Die Pfeile verschieben Intervalle; **Nach Zeit sortieren** ordnet nach erstem Wochentag und Startzeit. Diese Sortierung ändert die Listenansicht, nicht die Ausführungszeit.
 - „Übernehmen“ schließt den Editor; **Änderungen speichern** überträgt den gesamten Entwurf an HA. Reiterwechsel und automatische Vorschauen bewahren ungespeicherte Eingaben.
 
-Intervalle desselben Plans dürfen sich an den gewählten Tagen nicht überschneiden. Bei Lücken gelten der unter „Außerhalb der Intervalle / manuelle Anzeige“ gewählte Standardinhalt und dessen Intervall. Bei deaktiviertem Wochenplan gilt diese Anzeige durchgehend.
+Eine Startzeit darf am selben Wochentag innerhalb eines Plans nur einmal vorkommen. Vor der ersten Startzeit und an Tagen ohne Eintrag gilt **Standardanzeige / manuelle Anzeige**; bei deaktiviertem Wochenplan gilt sie durchgehend. Soll eine Anzeige enden, füge zur gewünschten Zeit einen neuen Abschnitt hinzu, beispielsweise **17:00 → Display aus**. Am nächsten Tag wird dessen eigener Plan ausgewertet; der letzte Abschnitt des Vortags wird nicht übernommen.
+
+Beispiel: Startzeiten **06:00 Fahrplan**, **08:00 Wetter**, **17:00 Display aus** ergeben **06:00–08:00**, **08:00–17:00** und **17:00–24:00**. Hinzufügen, Ändern und Löschen einer Startzeit passt die angrenzenden Intervalle automatisch an. Bei gemeinsam ausgewählten Tagen kann das Ende je Wochentag unterschiedlich sein; die Übersicht zeigt dann die jeweiligen Tagesgruppen mit ihren Zeiträumen.
 
 ### Feiertage und Ferien
 
 Unter **Zeitplan → Feiertage und Ferien** genau einen gemeinsamen Kalender auswählen, beispielsweise `calendar.schulfreie_tage`. Ein Termin, der den lokalen Kalendertag berührt, aktiviert die dort hinterlegten Intervalle für diesen ganzen Tag. Mehrtägige und ganztägige Termine werden mit exklusivem Enddatum ausgewertet.
 
-Die Ausnahmeintervalle haben dieselben Optionen wie der Wochenplan: Wochentage, Beginn/Ende, Hauptansicht, alternative Ansicht über Tasten und Aktualisierung. **Priorität:** passendes Feiertags-/Ferienintervall → Wochenplan → Standardanzeige. Außerhalb der Ausnahmeintervalle gilt der Wochenplan. Es gibt keine Kalenderansicht auf dem Display.
+Die Ausnahmeintervalle haben dieselben Optionen wie der Wochenplan: Wochentage, Startzeit, Hauptansicht, alternative Ansicht über Tasten und Aktualisierung. Die nächste Ausnahme-Startzeit am selben Tag bestimmt das Ende, zuletzt **24:00**; Startzeiten des Wochenplans ändern diese Ausnahmeintervalle nicht. **Priorität:** passendes Feiertags-/Ferienintervall → Wochenplan → Standardanzeige. Vor der ersten Ausnahme-Startzeit und an Tagen ohne Ausnahmeeintrag gilt der Wochenplan. Es gibt keine Kalenderansicht auf dem Display.
 
 Der gemeinsame Kalender wird alle fünf Minuten gelesen, bei manueller Aktualisierung einer aktiven Anzeige auch früher. Bei einem Fehler bleiben bereits bekannte Termine des heutigen Tages erhalten; ohne solche Daten gilt der Wochenplan. Termine des Vortags werden nicht auf den nächsten Tag übertragen. Auch bei „Display aus“ bleiben diese Zeitplanprüfung und die Statusverbindung aktiv, damit die nächste Anzeige automatisch starten kann; ein neues Displaybild wird dabei nicht erzeugt.
 
@@ -100,7 +102,7 @@ Beim Fahrplan zeigt **Stand: HH:MM** den letzten erfolgreichen VRN-Datenabruf in
 
 - Rechte grüne Taste (GPIO3): aktuelle Anzeige aus den HA-Daten neu erzeugen; bei **Display aus** ohne Wirkung.
 - Mittlere und linke weiße Taste (GPIO4/GPIO5): zwischen Hauptansicht und der im **aktuellen Zeitintervall** ausgewählten alternativen Ansicht wechseln. Kein automatischer Seitenwechsel. Bei **Display aus** oder ohne alternative Ansicht ohne Wirkung.
-- Die Auswahl gilt auch für Feiertags-/Ferienintervalle. Für Zeitplanlücken oder manuelle Anzeige wird sie unter **Außerhalb der Intervalle / manuelle Anzeige** eingestellt.
+- Die Auswahl gilt auch für Feiertags-/Ferienintervalle. Für Zeiten vor dem ersten Start, Tage ohne Eintrag oder manuelle Anzeige wird sie unter **Standardanzeige / manuelle Anzeige** eingestellt.
 - Automatische Rückkehr zur Hauptansicht nach konfigurierbaren 60–3600 Sekunden, standardmäßig fünf Minuten; beim Wechsel der Zeitplanregel schon früher. Die Dauer steht unter **Zahnrad → Tasten**. In der Übersicht kann **Alternative Karte beenden** gewählt werden. Der gespeicherte Wochenplan bleibt aktiv.
 - Unten rechts erscheint nur der Akkustand, z. B. **89 %**. Unter **Zahnrad → Akkuanzeige** kann ein vorhandener HA-Sensor mit `%`, `V` oder `mV` gewählt werden. Ohne ausgewählten Sensor wird die Telemetrie der Empfängerfirmware ab 0.3.0 verwendet.
 - Der erste gültige Akkustand wird auf einer aktiven Seite sofort übernommen; spätere Werte folgen dem normalen Bildintervall. Ohne gültigen Wert erscheint **– %** und der Manager nennt den Grund. Ein explizit ausgewählter, ausgefallener Sensor wird nicht stillschweigend durch Telemetrie ersetzt. Bei **Display aus** bleibt auch die Ecke leer.
@@ -142,9 +144,11 @@ Eine Architekturübersicht und das kleine Geräteprotokoll stehen in [docs/archi
 
 Die Änderungen stehen im [Releaseumfang](docs/ROADMAP.md). Weitere Ansichten sind noch nicht definiert.
 
-### Update auf 0.4.2
+### Update auf 0.5.0
 
-In HACS auf **0.4.2** aktualisieren und Home Assistant neu starten. Der neue Akkustand-Sensor wird automatisch angelegt; mit Empfängerfirmware ab 0.3.0 ist kein Flashen nötig. Beim Umstieg von 0.3.0 oder älter zusätzlich den Zeitplan prüfen und speichern: frühere Text-, Kalender- und automatische Seitenwechsel-Intervalle werden zu **Display aus**. Aus mehreren bisherigen Kalenderregeln werden der erste Kalender und die Intervalle der ersten Regel übernommen; ein alter Titelfilter entfällt. Der Manager zeigt dazu einen Migrationshinweis. Die Datenquellen von Fahrplan und Wetter sowie die Geräteschlüssel bleiben erhalten. Alternative Ansichten werden aus der bisherigen Auswahl je Intervall vorbelegt und können dort geändert werden.
+In HACS auf **0.5.0** aktualisieren und Home Assistant neu starten. Mit Empfängerfirmware ab 0.3.0 ist kein Flashen nötig. **Anschließend den Zeitplan prüfen und speichern:** Bisherige Startzeiten, Wochentage, Ansichten und Aktualisierungstakte bleiben erhalten. Manuelle Endzeiten entfallen; jeder Abschnitt gilt bis zum nächsten Start am selben Tag, der letzte bis 24:00. Dadurch können bisherige Abschnitte länger gelten. Ein gewünschtes Ende wird künftig durch einen neuen Start, etwa für **Display aus**, festgelegt. Der Manager zeigt hierzu einen Migrationshinweis.
+
+Beim Umstieg von 0.3.0 oder älter werden zudem frühere Text-, Kalender- und automatische Seitenwechsel-Intervalle zu **Display aus**. Aus mehreren bisherigen Kalenderregeln werden der erste Kalender und die Intervalle der ersten Regel übernommen; ein alter Titelfilter entfällt. Alternative Ansichten werden aus der bisherigen Auswahl je Intervall vorbelegt. Fahrplan-/Wetterquellen, Geräteschlüssel und der Akkustand-Sensor bleiben erhalten.
 
 ## Lizenz
 

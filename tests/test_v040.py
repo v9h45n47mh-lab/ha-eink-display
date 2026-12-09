@@ -13,11 +13,10 @@ from custom_components.eink_display.renderer import Canvas, render
 from custom_components.eink_display.settings import migration_notes, validate
 
 
-def row(start="00:00", end="23:59", page="fahrplan", alt="wetter", interval=300):
+def row(start="00:00", page="fahrplan", alt="wetter", interval=300):
     return {
         "days": list(range(7)),
         "start": start,
-        "end": end,
         "page": page,
         "alternative_page": alt,
         "interval": interval,
@@ -89,9 +88,7 @@ def test_removed_pages_not_selectable(page):
 def test_off_normalizes_options_and_sort_order_does_not_change_schedule(now):
     from custom_components.eink_display.schedule import resolve
 
-    settings = validate(
-        {"weekly_schedule": [row("12:00", "16:00"), row("06:00", "08:00", page="off")]}
-    )
+    settings = validate({"weekly_schedule": [row("12:00"), row("06:00", page="off")]})
     assert settings["weekly_schedule"][1]["interval"] is None
     assert settings["weekly_schedule"][1]["alternative_page"] == ""
     selected = resolve(now, settings, {})
@@ -103,7 +100,10 @@ def test_off_normalizes_options_and_sort_order_does_not_change_schedule(now):
 
 async def test_off_never_rerenders_on_clock_battery_or_manual_refresh(runtime, now):
     runtime.settings = validate(
-        {"weekly_schedule": [row("12:00", "16:00", page="off")], "page": "wetter"}
+        {
+            "weekly_schedule": [row("12:00", page="off"), row("16:00", page="wetter")],
+            "page": "wetter",
+        }
     )
     with patch("custom_components.eink_display.runtime.dt_util.utcnow", return_value=now):
         await runtime.ensure()
@@ -136,8 +136,8 @@ async def test_alternative_is_per_interval_and_per_exception(runtime, now):
     runtime.settings = validate(
         {
             "weekly_schedule": [
-                row("12:00", "14:00", alt=""),
-                row("14:00", "16:00", page="wetter", alt="fahrplan"),
+                row("12:00", alt=""),
+                row("14:00", page="wetter", alt="fahrplan"),
             ]
         }
     )
