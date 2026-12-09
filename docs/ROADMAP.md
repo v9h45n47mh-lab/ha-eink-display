@@ -6,3 +6,5 @@
 - Die beiden weißen Tasten sollen zum Wechsel auf alternative Karten dienen.
 - Die grüne Taste soll die Anzeige aktualisieren.
 - Auch diese Tastenbelegung ist nur vorgemerkt und bleibt in Version 0.2.0 unverändert.
+
+- Alternative Karten sollen im E-Ink Manager konfigurierbar sein und anschließend über die beiden weißen Tasten aufgerufen werden können. Für das nächste Release vorsehen, in 0.2.0 noch nicht umsetzen.
