@@ -1,3 +1,4 @@
+from copy import deepcopy
 from datetime import datetime
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -46,7 +47,7 @@ def entry():
     return SimpleNamespace(
         entry_id="display-one",
         title="Testdisplay",
-        options=DEFAULTS.copy(),
+        options={**deepcopy(DEFAULTS), "schedule_enabled": False},
         data={"device_key": "test-key-one"},
     )
 

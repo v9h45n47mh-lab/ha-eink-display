@@ -6,3 +6,5 @@ __pycache__/
 .esphome/
 secrets.yaml
 dist/
+node_modules/
+test-results/

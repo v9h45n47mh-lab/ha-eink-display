@@ -75,7 +75,7 @@ class ManagementView(BaseView):
                 return web.json_response({"message": str(error)}, status=400, headers=no_cache())
             self.hass.config_entries.async_update_entry(runtime.entry, options=options)
             # The options listener applies the validated change and rerenders.
-            return web.json_response({"saved": True}, headers=no_cache())
+            return web.json_response({"saved": True, "settings": options}, headers=no_cache())
         if action == "refresh":
             await runtime.ensure(force=True)
             return web.json_response(runtime.summary(preview=True), headers=no_cache())

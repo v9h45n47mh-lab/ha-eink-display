@@ -2,7 +2,7 @@
 
 Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan, Wetter, Kalender und freie Texte werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
 
-**Version 0.1.0 – erste Testversion.** Mit Home Assistant 2026.12.1 geprüft, Empfängerfirmware mit ESPHome 2026.11.2 erfolgreich kompiliert. 38 Python-Tests und drei Oberflächentests bestehen; Einrichtung, fünf Entitäten, Seitenwechsel und Entladen wurden in einer separaten HA-Testinstanz geprüft. Ein Test am physischen E1001 steht noch aus. Bitte die bisherige ESPHome-Konfiguration vor der Umstellung sichern. Details: [Prüfprotokoll](docs/validation.md).
+**Version 0.2.0 – Wochenplan und Kalenderregeln.** Lokale Oberfläche mit HA UI Kit 1.18.1, eigener Aktualisierung und Inhaltsauswahl je Zeitintervall. Geprüft mit Home Assistant 2026.12.1. Die unveränderte Empfängerfirmware aus 0.1.0 kann weiterverwendet werden: **für dieses Update ist kein erneutes Flashen nötig**. Details: [Prüfprotokoll](docs/validation.md).
 
 ![Fahrplan mit Beispieldaten](docs/previews/fahrplan.png)
 
@@ -10,7 +10,7 @@ Weitere Vorschauen: [Wetter](docs/previews/wetter.png), [Kalender](docs/previews
 
 ## Bedienung
 
-Nach der Einrichtung erscheint **E-Ink Display Manager** in der Home-Assistant-Seitenleiste. Dort wählst du pro Display:
+Nach der Einrichtung erscheint **E-Ink Display Manager** in der Home-Assistant-Seitenleiste. Die **Übersicht** zeigt Vorschau, aktiven Inhalt und aktive Zeitregel. Im Reiter **Zeitplan** legst du Intervalle fest; hinter dem **Zahnrad** liegen Datenquellen, Darstellung und „Display einmalig verbinden“. Die Oberfläche verwendet das lokal mitgelieferte HA UI Kit 1.18.1. Pro Display stehen folgende Inhalte bereit:
 
 - **Fahrplan:** die vorhandene VRN-Schulbahn-Entität. Linie, Abfahrt, Ankunft, Gleise, Verspätung und Ausfall; Bahnhöfe in normaler Schrift, Linie und Abfahrt fett.
 - **Wetter:** eine `weather.*`-Entität mit aktuellen Werten und, sofern unterstützt, drei Tagesvorhersagen.
@@ -35,7 +35,7 @@ Alternativ den Ordner `custom_components/eink_display` nach `/config/custom_comp
 
 Das E1001 braucht weiterhin eine Gerätefirmware, die WLAN und das Panel ansteuert. Hier übernimmt das eine kleine ESPHome-Empfängerfirmware. **Der normale Betrieb benötigt weder den laufenden ESPHome Device Builder noch Puppet.** Firmwareupdates lassen sich später weiterhin über ESPHome durchführen.
 
-1. In der Seitenleistenansicht **Display einmalig verbinden** öffnen.
+1. In der Seitenleistenansicht **Zahnrad → Display einmalig verbinden** öffnen.
 2. Optional WLAN-Name und Passwort eingeben. Sie werden ausschließlich im Browser in die heruntergeladene Datei eingesetzt. Alternativ die vorhandenen ESPHome-Secrets `wifi_ssid` und `wifi_password` verwenden.
 3. **Empfänger-Konfiguration herunterladen** wählen.
 4. Die YAML-Datei in ESPHome Device Builder importieren oder den Inhalt in eine neue Gerätekonfiguration einsetzen.
@@ -48,14 +48,29 @@ Die YAML-Datei enthält einen nur für dieses Display gültigen Zugriffsschlüss
 
 ## Aktualisierungszeiten und Datenalter
 
-Standardmäßig gelten in der Zeitzone von Home Assistant:
+Bei neuen Displays ist **Mo–So 00:00–23:59, Fahrplan, alle fünf Minuten** vorbelegt. Bestehende Einstellungen aus 0.1.0 werden in entsprechende Wochenplan-Intervalle übertragen; beispielsweise bleiben 06–08 und 12–16 Uhr minütlich erhalten.
 
-| Zeit | Neues Bild |
-| --- | --- |
-| 06:00 bis vor 08:00 | minütlich |
-| 12:00 bis vor 16:00 | minütlich |
-| übrige Zeiten | alle fünf Minuten |
+Im Reiter **Zeitplan** ein Intervall bearbeiten oder hinzufügen:
 
+- Einen oder mehrere Wochentage auswählen.
+- Beginn und Ende setzen; Beginn inklusive, Ende exklusive. **23:59 steht für Tagesende**, einschließlich der letzten Minute. Für die Nacht zwei Intervalle über die jeweiligen Tage verteilen.
+- Fahrplan, Wetter, Kalender, Text oder Seitenwechsel auswählen.
+- Aktualisierung in Minuten angeben (1 bis 1440).
+- „Übernehmen“ schließt den Editor; **Änderungen speichern** überträgt den gesamten Entwurf an HA. Reiterwechsel und automatische Vorschauen bewahren ungespeicherte Eingaben.
+
+Intervalle desselben Plans dürfen sich an den gewählten Tagen nicht überschneiden. Bei Lücken gelten der unter „Außerhalb der Intervalle / manuelle Anzeige“ gewählte Standardinhalt und dessen Intervall. Bei deaktiviertem Wochenplan gilt diese Anzeige durchgehend.
+
+### Feiertage und Ferien
+
+Unter **Zeitplan → Feiertage und Ferien → + Kalenderregel** einen Namen und mindestens einen Kalender auswählen, beispielsweise `calendar.schulfreie_tage`. Ein optionaler Suchtext im Termintitel erlaubt getrennte Regeln für Ferien und Feiertage im selben Kalender. Ohne Suchtext zählen alle Termine.
+
+Jede Regel erhält eigene Wochentage, Zeitintervalle, Inhalte und Aktualisierungszeiten. Ein Termin, der den lokalen Kalendertag berührt, aktiviert die Regel für diesen ganzen Tag. Mehrtägige und ganztägige Termine werden mit exklusivem Enddatum ausgewertet. Auch überlappende Termine werden berücksichtigt.
+
+**Priorität:** erste passende Kalenderregel von oben → Wochenplan → Standardanzeige. Die Pfeile verschieben die Priorität der Kalenderregeln. Außerhalb der Intervalle einer Kalenderregel wird die nächste passende Regel bzw. der Wochenplan geprüft.
+
+Die Ausnahme-Kalender werden alle fünf Minuten und bei einem manuellen Aktualisieren neu gelesen. Bei einem Fehler bleiben bereits bekannte Termine des heutigen Tages erhalten; ohne solche Daten gilt der Wochenplan. Die Oberfläche zeigt den Fehler. Termine des Vortags werden nicht auf den nächsten Tag übertragen.
+
+Alle Zeiten gelten in der Zeitzone von Home Assistant. An Intervallgrenzen und um Mitternacht wird neu ausgewertet, auch wenn ein langes Aktualisierungsintervall eingestellt ist.
 Das Display fragt alle 15 Sekunden eine kleine Statusantwort ab. Nur wenn eine neue Bildrevision vorliegt, lädt es das PNG und führt eine Displayaktualisierung aus. Ein Seitenwechsel oder manuelles Aktualisieren wird deshalb normalerweise innerhalb von ungefähr 15 Sekunden plus Übertragungs- und Panelzeit übernommen.
 
 Die Bildintervalle ändern **nicht** die Aktualisierungsintervalle der Quelldaten:
@@ -65,16 +80,16 @@ Die Bildintervalle ändern **nicht** die Aktualisierungsintervalle der Quelldate
 - **Kalender:** `calendar.get_events`, maximal alle fünf Minuten pro aktivierter Kalenderseite. Bei „Bild jetzt aktualisieren“ wird der Cache neu geladen.
 - **Text:** wird in den Einstellungen gespeichert; es werden keine Templates oder Skripte ausgeführt.
 
-Die Uhrzeit **Bild** bezeichnet die Bilderzeugung, **VRN-Abruf** den letzten erfolgreichen VRN-Datenabruf. **Bild vom Gerät bestätigt** bestätigt, dass die Empfängerfirmware das Bild geladen und den Zeichenbefehl ausgeführt hat. Es ist keine optische Überprüfung des Panels.
+Die Uhrzeit **Stand** bezeichnet die Bilderzeugung, **VRN-Abruf** den letzten erfolgreichen VRN-Datenabruf. **Bild vom Gerät bestätigt** bestätigt, dass die Empfängerfirmware das Bild geladen und den Zeichenbefehl ausgeführt hat. Es ist keine optische Überprüfung des Panels.
 
 ## Tasten und Automationen
 
-- Rechte grüne Taste: nächste Seite.
+- Rechte grüne Taste: nächste Seite, wechselt auf manuelle Anzeige.
 - Mittlere Taste: Bild aus den vorhandenen HA-Daten neu erzeugen.
-- Linke Taste: vorherige Seite.
+- Linke Taste: vorherige Seite, wechselt auf manuelle Anzeige.
 - Keine Pieptöne; kein Deep Sleep in dieser ersten Version. Für regelmäßige minütliche Aktualisierung wird USB-Strom empfohlen. Akkulaufzeiten der Hersteller-Standardfirmware gelten für dieses Betriebsprofil nicht.
 
-Jedes Display erhält eine `image.*`-Vorschau, eine `select.*`-Entität für die Seite, einen `button.*` zum Aktualisieren und zwei Zeitstempel-Sensoren. Die Entitätsnamen erzeugt Home Assistant aus dem Displaynamen. Eine Automation kann z. B. morgens über `select.select_option` die Option `Fahrplan` und später `Kalender` auswählen.
+Jedes Display erhält eine `image.*`-Vorschau, eine `select.*`-Entität für die Seite, einen `button.*` zum Aktualisieren und zwei Zeitstempel-Sensoren. Die Entitätsnamen erzeugt Home Assistant aus dem Displaynamen. Eine Automation kann z. B. morgens über `select.select_option` die Option `Fahrplan` und später `Kalender` auswählen. Eine solche Auswahl pausiert den Wochenplan; mit der Option **Zeitplan** oder dem Schalter im Manager wird er wieder aktiviert.
 
 ## Verhalten bei Problemen
 
@@ -95,12 +110,18 @@ python3.14 -m venv .venv
 node --check custom_components/eink_display/frontend/panel.js
 npm ci
 npm test
+npx playwright install chromium
+npm run test:browser
 ```
 
 Tests prüfen native Schwarzweißausgabe, volle Breite, Sichtbarkeitsfenster, Zeitgrenzen und Zeitumstellung, API-Zugriffsschutz, Revisionsabgleich, Bestätigungen, Caching, Kalenderaggregation und Datenquellenausfälle. Beispieldaten und Bilder entstehen mit `python scripts/render_examples.py`. `scripts/check_firmware.py` erzeugt eine Testkonfiguration ohne reale Zugangsdaten für `esphome config` und `esphome compile`.
 
 Eine Architekturübersicht und das kleine Geräteprotokoll stehen in [docs/architecture.md](docs/architecture.md).
 
+## Vorgemerkt
+
+Noch nicht umgesetzt: [Merker für das nächste Release](docs/ROADMAP.md).
+
 ## Lizenz
 
-MIT für den Projektcode. Die mitgelieferten DejaVu-Schriften stehen unter ihrer eigenen freien Lizenz; siehe `custom_components/eink_display/fonts/LICENSE`.
+MIT für den Projektcode und das unverändert eingebundene HA UI Kit (Lizenz unter `frontend/family-ui/1.18.1/`). Die mitgelieferten DejaVu-Schriften stehen unter ihrer eigenen freien Lizenz; siehe `custom_components/eink_display/fonts/LICENSE`.

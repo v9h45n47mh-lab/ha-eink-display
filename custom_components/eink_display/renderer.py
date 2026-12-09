@@ -132,7 +132,7 @@ def render(snapshot, settings):
             max_lines=340 // (size + 10),
         )
     canvas.rule(438)
-    canvas.text(20, 450, "Bild: " + now.strftime("%H:%M"), 18)
+    canvas.text(20, 450, "Stand: " + now.strftime("%H:%M"), 18)
     if page == "fahrplan" and (updated := parse_date(snapshot.get("train_updated"), now.tzinfo)):
         canvas.text(280, 450, "VRN-Abruf: " + updated.strftime("%d.%m. %H:%M"), 18)
     if snapshot.get("warnings"):

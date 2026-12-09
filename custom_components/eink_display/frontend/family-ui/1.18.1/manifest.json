@@ -1,0 +1,10 @@
+{
+  "name": "@v9h45n47mh-lab/ha-ui-kit",
+  "version": "1.18.1",
+  "layout": "shutter-manager-1.4.0",
+  "files": {
+    "family-ui.js": "cd6269c7cd0761c6a22bc7a45de28d83e26ed938b653be3f0158a47758b11bc8",
+    "family-ui.css": "ecb0e371d5d32a3227df065f53f7195df8be211585549b6c1bf4a6cba8b70c79",
+    "radar-scale.json": "3aae13c6ce3647a229cc810289593eeb56efa1e7316bdb916abcbf57272e5889"
+  }
+}

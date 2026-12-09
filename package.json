@@ -1,11 +1,13 @@
 {
   "name": "ha-eink-display-tests",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
-    "test": "node --test tests/frontend.test.cjs"
+    "test": "node --test tests/frontend.test.cjs",
+    "test:browser": "node tests/browser.cjs"
   },
   "devDependencies": {
-    "jsdom": "31.0.1"
+    "jsdom": "31.0.1",
+    "playwright": "^1.58.2"
   }
 }

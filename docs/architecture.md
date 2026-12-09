@@ -28,3 +28,13 @@ Es gibt keinen Screenshotbrowser, keine Abhängigkeit von Dashboard-CSS und kein
 - Die API-Bestätigung kann keinen defekten oder falsch invertierten Bildschirm erkennen.
 - Onlinebetrieb ohne Deep Sleep; kein Versprechen einer mehrmonatigen Akkulaufzeit.
 - Hardwaretest, optische Kontrolle und reales WLAN/OTA müssen beim ersten Gerät noch geprüft werden.
+
+## Wochenplan ab 0.2.0
+
+`weekly_schedule` enthält Intervalle mit `days` (0=Montag bis 6=Sonntag), `start`, `end`, `page` und `interval` in Sekunden. `calendar_rules` enthält geordnete Regeln mit `name`, `calendars`, optional leerem `match` (Teilstring im Termintitel) und `intervals` desselben Formats. `schedule_enabled` schaltet den Plan ein oder aus. Alle Einstellungen werden serverseitig validiert; Überschneidungen innerhalb eines Plans sind Fehler.
+
+Alte Fast-/Slow-Zeitfenster werden beim Laden ohne vorhandenen Wochenplan konvertiert. Die bisherigen Werte bleiben zur Abwärtskompatibilität lesbar. Neue Einträge beginnen mit einem ganztägigen Intervall für alle sieben Tage. Manuelle Seitenwahl deaktiviert den Zeitplan, ohne dessen Regeln zu verändern; die Auswahl „Zeitplan“ aktiviert ihn erneut.
+
+Jeder 15-Sekunden-Tick löst die aktuell passende Regel auf. Kalenderereignisse werden für den gesamten lokalen Tag (mit exklusivem Ende) abgefragt und fünf Minuten zwischengespeichert. Änderungen der gewählten Regel erzeugen sofort ein neues Bild, auch vor der bisherigen Fälligkeit. Die Fälligkeit berücksichtigt Intervallgrenzen, Mitternacht und Zeitzonenwechsel. Eine Bestätigung des Gerätes und das Downloadprotokoll bleiben unverändert.
+
+Die Oberfläche importiert das fest eingebundene HA UI Kit 1.18.1. Navigation, Zahnrad, Formulare, Wochentage, Mehrfachauswahl, Schalter und Dialoge kommen direkt aus dem gemeinsamen Modul. Entwürfe werden pro Display im Browser gehalten; periodische Vorschauabrufe ersetzen keine Eingaben.

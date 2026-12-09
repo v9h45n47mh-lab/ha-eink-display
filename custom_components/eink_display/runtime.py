@@ -13,7 +13,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .renderer import parse_date, render
-from .settings import next_due, validate
+from .schedule import plan_due, resolve
+from .settings import validate
 
 LOGGER = logging.getLogger(__name__)
 
@@ -34,6 +35,9 @@ class DisplayRuntime:
         self.ack_revision = None
         self.warnings = []
         self.cache = {}
+        self.calendar_cache = {}
+        self.selection = {}
+        self.schedule_warnings = []
         self.unsub = None
         self.page = "fahrplan"
 
@@ -65,15 +69,25 @@ class DisplayRuntime:
         async with self.lock:
             self.settings = validate(dict(self.entry.options))
             self.cache.clear()
+            self.calendar_cache.clear()
             self.due = 0
         await self.ensure()
 
     async def set_page(self, page):
-        updated = validate({**self.settings, "page": page})
+        updated = validate(
+            {
+                **self.settings,
+                **(
+                    {"schedule_enabled": True}
+                    if page == "plan"
+                    else {"page": page, "schedule_enabled": False}
+                ),
+            }
+        )
         self.hass.config_entries.async_update_entry(self.entry, options=updated)
 
-    def selected_page(self, now):
-        page = self.settings["page"]
+    def selected_page(self, now, page=None):
+        page = page or self.settings["page"]
         if page != "auto":
             return page
         pages = [
@@ -93,6 +107,56 @@ class DisplayRuntime:
             return await self.hass.services.async_call(
                 domain, name, data, blocking=True, return_response=True
             )
+
+    async def calendar_schedule(self, now, force=False):
+        """Fetch every event intersecting today, not just the calendar's next event."""
+        events, warnings = {}, []
+        if not self.settings["schedule_enabled"]:
+            return events, warnings
+        entities = {
+            entity for rule in self.settings["calendar_rules"] for entity in rule["calendars"]
+        }
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        for entity in sorted(entities):
+            cached = self.calendar_cache.get(entity)
+            if force or not cached or cached[0] <= now.timestamp() or cached[1] != now.date():
+                try:
+                    response = await self.service(
+                        "calendar",
+                        "get_events",
+                        {
+                            "entity_id": entity,
+                            "start_date_time": start.isoformat(),
+                            "end_date_time": (start + timedelta(days=1)).isoformat(),
+                        },
+                    )
+                    found = response[entity]["events"]
+                    if not isinstance(found, list):
+                        raise ValueError("Invalid calendar response")
+                    cached = (
+                        now.timestamp() + 300,
+                        now.date(),
+                        [e for e in found if isinstance(e, dict)],
+                        "",
+                    )
+                except Exception:
+                    previous = cached[2] if cached and cached[1] == now.date() else []
+                    cached = (
+                        now.timestamp() + 300,
+                        now.date(),
+                        previous,
+                        f"Kalenderregel: {entity} nicht erreichbar. "
+                        + (
+                            "Letzte bekannte Termine für heute werden verwendet."
+                            if previous
+                            else "Ohne bestätigte Ausnahme gilt der Wochenplan."
+                        ),
+                    )
+                self.calendar_cache[entity] = cached
+            events[entity] = cached[2]
+            if cached[3]:
+                warnings.append(cached[3])
+        return events, warnings
 
     async def snapshot(self, now, page):
         data = {"now": now, "page": page, "warnings": []}
@@ -187,9 +251,16 @@ class DisplayRuntime:
     async def ensure(self, force=False):
         async with self.lock:
             now = dt_util.utcnow().astimezone(ZoneInfo(self.hass.config.time_zone))
-            if self.png and not force and now.timestamp() < self.due:
+            events, self.schedule_warnings = await self.calendar_schedule(now, force)
+            selection = resolve(now, self.settings, events)
+            if (
+                self.png
+                and not force
+                and now.timestamp() < self.due
+                and selection == self.selection
+            ):
                 return
-            page = self.selected_page(now)
+            page = self.selected_page(now, selection["page"])
             if force:
                 self.cache.clear()
             snapshot = await self.snapshot(now, page)
@@ -198,9 +269,10 @@ class DisplayRuntime:
             self.page = page
             self.revision = hashlib.sha256(png).hexdigest()[:24]
             self.last_render = now
+            self.selection = selection
             self.warnings = snapshot["warnings"]
-            self.due = next_due(now, self.settings)
-            if self.settings["page"] == "auto":
+            self.due = plan_due(now, self.settings, selection, events)
+            if selection["page"] == "auto":
                 interval = self.settings["rotation_interval"]
                 self.due = min(self.due, (int(now.timestamp()) // interval + 1) * interval)
             async_dispatcher_send(self.hass, self.signal)
@@ -212,7 +284,8 @@ class DisplayRuntime:
             "settings": self.settings,
             "page": self.page,
             "revision": self.revision,
-            "warnings": self.warnings,
+            "warnings": self.warnings + self.schedule_warnings,
+            "schedule": self.selection,
             "last_render": self.last_render.isoformat() if self.last_render else None,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
             "last_ack": self.last_ack.isoformat() if self.last_ack else None,

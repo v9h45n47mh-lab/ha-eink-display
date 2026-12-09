@@ -2,10 +2,12 @@
 
 import math
 import re
+from copy import deepcopy
 from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 from .const import DEFAULTS, PAGES
+from .schedule import migrate_windows, validate_plan
 
 
 def windows(value):
@@ -28,7 +30,7 @@ def validate(value):
         raise ValueError("Einstellungen müssen ein Objekt sein.")
     if set(value) - set(DEFAULTS):
         raise ValueError("Unbekannte Einstellung.")
-    data = {**DEFAULTS, **value}
+    data = {**deepcopy(DEFAULTS), **deepcopy(value)}
     for key in (
         "base_url",
         "page",
@@ -93,6 +95,9 @@ def validate(value):
             raise ValueError(f"{key}: ganze Zahl zwischen {minimum} und {maximum} eingeben.")
         data[key] = int(number)
     windows(data["fast_windows"])
+    if "weekly_schedule" not in value and "fast_windows" in value:
+        data["weekly_schedule"] = migrate_windows(data, windows(data["fast_windows"]))
+    validate_plan(data)
     return data
 
 
