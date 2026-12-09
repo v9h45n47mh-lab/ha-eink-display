@@ -1,3 +1,9 @@
+# In Version 0.4.1 korrigiert
+
+- Akkustand als eigene, standardmäßig aktivierte HA-Entität beim Manager-Gerät; Geräteklasse Batterie, Einheit Prozent.
+- Jede empfangene Akkumeldung aktualisiert die Entität unabhängig vom Bildintervall und auch bei Display aus. Ohne Meldung bleibt der Wert unbekannt; 0 % ist ein gültiger Messwert.
+- Firmware ab 0.3.0 genügt; keine separate ESPHome-Integration für diesen Sensor nötig. Die optionale Akkuquelle für das Bild verändert den direkten Telemetrie-Sensor nicht.
+
 # In Version 0.4.0 umgesetzt
 
 - Alternative Ansicht direkt je Wochenplan- oder Feiertags-/Ferienintervall auswählbar; weiße Tasten wechseln zwischen Haupt- und Alternativansicht.

@@ -1,6 +1,6 @@
 import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, weekdayPicker, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 const pages = {fahrplan:'Fahrplan', wetter:'Wetter', off:'Display aus'};
 const metrics = {temperature:'Temperatur',apparent_temperature:'Gefühlt',humidity:'Luftfeuchte',wind_speed:'Wind',wind_gust_speed:'Windböen',wind_bearing:'Windrichtung',pressure:'Luftdruck',precipitation:'Regen',uv_index:'UV-Index',illuminance:'Helligkeit',custom:'Eigener Messwert'};
 const weekdays = ['Mo','Di','Mi','Do','Fr','Sa','So'];

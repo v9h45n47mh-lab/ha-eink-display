@@ -1,7 +1,7 @@
 """Constants for E-Ink Display Manager."""
 
 DOMAIN = "eink_display"
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 NAME = "E-Ink Display Manager"
 PAGES = {
     "fahrplan": "Fahrplan",

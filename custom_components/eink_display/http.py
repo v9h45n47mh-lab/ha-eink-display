@@ -165,6 +165,9 @@ class DeviceView(BaseView):
             # The first valid value immediately replaces the unknown battery placeholder.
             runtime.battery = round(value)
             runtime.last_seen = dt_util.utcnow()
+            # HA entities update on every measurement, including while the
+            # panel is off or its next scheduled refresh is still far away.
+            async_dispatcher_send(self.hass, runtime.signal)
             await runtime.ensure()
         elif action in ("next", "previous"):
             await runtime.alternative(action)

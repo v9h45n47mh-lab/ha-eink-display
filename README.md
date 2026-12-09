@@ -2,7 +2,7 @@
 
 Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan und Wetter werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
 
-**Version 0.4.0 – alternative Ansicht je Zeitintervall, sortierbarer Wochenplan, eigener Fahrplaneditor und wählbare Akkuquelle.** Lokale Oberfläche mit HA UI Kit 1.18.1. Geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware aus 0.3.0 bleibt unverändert und kann weiterverwendet werden. Details: [Prüfprotokoll](docs/validation.md).
+**Version 0.4.1 – Akkustand zusätzlich als eigene Home-Assistant-Entität.** Alternative Ansicht je Zeitintervall, sortierbarer Wochenplan, Fahrplan- und Wettereditor bleiben enthalten. Lokale Oberfläche mit HA UI Kit 1.18.1. Geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware aus 0.3.0 bleibt unverändert und kann weiterverwendet werden. Details: [Prüfprotokoll](docs/validation.md).
 
 ![Fahrplan mit Beispieldaten](docs/previews/fahrplan.png)
 
@@ -109,7 +109,7 @@ Die Uhrzeit **Stand** bezeichnet die Bilderzeugung, **VRN-Abruf** den letzten er
 
 Die Empfängerfirmware vor 0.3.0 zeichnet Wetter- und Aus-Seiten bereits korrekt, meldet jedoch keinen Akkuprozentwert und behält ihre alte physische Tastenbelegung (grün: nächste Karte, Mitte: Aktualisieren). Nach Installation der neuen YAML gilt die oben beschriebene Belegung.
 
-Jedes Display erhält eine `image.*`-Vorschau, eine `select.*`-Entität für die Seite, einen `button.*` zum Aktualisieren und zwei Zeitstempel-Sensoren. Die Entitätsnamen erzeugt Home Assistant aus dem Displaynamen. Eine Automation kann z. B. morgens über `select.select_option` die Option `Fahrplan` und später `Wetter` oder `Display aus` auswählen. Eine solche Auswahl pausiert den Wochenplan; mit der Option **Zeitplan** oder dem Schalter im Manager wird er wieder aktiviert.
+Jedes Display erhält eine `image.*`-Vorschau, eine `select.*`-Entität für die Seite, einen `button.*` zum Aktualisieren, einen **Akkustand**-Sensor und zwei Zeitstempel-Sensoren. Der Akkustand steht beim Manager-Gerät unter **Diagnose**, z. B. als `sensor.e_ink_display_akkustand`; die tatsächliche Entitäts-ID hängt vom Displaynamen ab. Er übernimmt die direkte Gerätetelemetrie unabhängig von der optionalen Bild-Akkuquelle und wird auch bei „Display aus“ aktualisiert, ohne das Panel neu zu beschreiben. Ohne empfangene Meldung ist sein Zustand **unbekannt**. Dafür ist Empfängerfirmware ab 0.3.0 erforderlich, aber keine zusätzlich eingerichtete ESPHome-Integration. Die bestehende ESPHome-Entität **Battery Level** bleibt in der Firmware enthalten. Die Entitätsnamen erzeugt Home Assistant aus dem Displaynamen. Eine Automation kann z. B. morgens über `select.select_option` die Option `Fahrplan` und später `Wetter` oder `Display aus` auswählen. Eine solche Auswahl pausiert den Wochenplan; mit der Option **Zeitplan** oder dem Schalter im Manager wird er wieder aktiviert.
 
 ## Verhalten bei Problemen
 
@@ -142,9 +142,9 @@ Eine Architekturübersicht und das kleine Geräteprotokoll stehen in [docs/archi
 
 Die Änderungen stehen im [Releaseumfang](docs/ROADMAP.md). Weitere Ansichten sind noch nicht definiert.
 
-### Update von 0.3.0
+### Update auf 0.4.1
 
-In HACS auf **0.4.0** aktualisieren und Home Assistant neu starten. Anschließend den Zeitplan prüfen und speichern: frühere Text-, Kalender- und automatische Seitenwechsel-Intervalle werden zu **Display aus**. Aus mehreren bisherigen Kalenderregeln werden der erste Kalender und die Intervalle der ersten Regel übernommen; ein alter Titelfilter entfällt. Der Manager zeigt dazu einen Migrationshinweis. Die Datenquellen von Fahrplan und Wetter sowie die Geräteschlüssel bleiben erhalten. Alternative Ansichten werden aus der bisherigen Auswahl je Intervall vorbelegt und können dort geändert werden.
+In HACS auf **0.4.1** aktualisieren und Home Assistant neu starten. Der neue Akkustand-Sensor wird automatisch angelegt; mit Empfängerfirmware ab 0.3.0 ist kein Flashen nötig. Beim Umstieg von 0.3.0 oder älter zusätzlich den Zeitplan prüfen und speichern: frühere Text-, Kalender- und automatische Seitenwechsel-Intervalle werden zu **Display aus**. Aus mehreren bisherigen Kalenderregeln werden der erste Kalender und die Intervalle der ersten Regel übernommen; ein alter Titelfilter entfällt. Der Manager zeigt dazu einen Migrationshinweis. Die Datenquellen von Fahrplan und Wetter sowie die Geräteschlüssel bleiben erhalten. Alternative Ansichten werden aus der bisherigen Auswahl je Intervall vorbelegt und können dort geändert werden.
 
 ## Lizenz
 

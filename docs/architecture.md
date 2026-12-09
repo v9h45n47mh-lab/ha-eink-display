@@ -19,7 +19,7 @@ Basis: `/api/eink_display/device/<entry_id>`. Alle Anfragen brauchen `X-Eink-Key
 
 Die Revision ist ein gekürzter SHA-256-Hash des PNG. Bei unveränderten Bytes wird kein erneuter Panelrefresh ausgelöst. Die Empfängerfirmware übernimmt `loaded_revision` erst nach erfolgreichem Download und dem Displayupdate-Aufruf. Fehlgeschlagene Bestätigungen werden nachgeholt. HTTPS validiert Serverzertifikate; lokale HTTP-Verbindungen benötigen ein vertrauenswürdiges LAN.
 
-Es gibt keinen Screenshotbrowser und kein HA-Langzeittoken auf dem Gerät. ESPHome ist das Firmware-Bauwerkzeug und der Hardwaretreiber; der Device Builder muss während des Betriebs nicht laufen. Die Firmware aus 0.3.0 ist für 0.4.0 unverändert.
+Es gibt keinen Screenshotbrowser und kein HA-Langzeittoken auf dem Gerät. ESPHome ist das Firmware-Bauwerkzeug und der Hardwaretreiber; der Device Builder muss während des Betriebs nicht laufen. Die Firmware aus 0.3.0 ist für 0.4.1 unverändert.
 
 ## Zeitplan und Migration in 0.4.0
 
@@ -46,6 +46,10 @@ Die Oberfläche importiert das fest eingebundene HA UI Kit 1.18.1. Navigation, Z
 `alternative_duration` begrenzt die vorübergehende Tastenansicht auf 60–3600 Sekunden. Zeitablauf, neue Planregel, Konfigurationsänderung, Neustart oder `POST manage/<entry_id>/resume` beendet sie. Die alternative Ansicht übernimmt den Aktualisierungstakt des aktiven Intervalls. Bei `off` oder leerer Alternative bleiben die weißen Tasten wirkungslos. Eine explizite Seitenwahl über HA-select ist eine dauerhafte manuelle Auswahl.
 
 Firmware: GPIO3 grün aktualisiert, GPIO4/GPIO5 weiß wechseln. Ein ADC-Copy-Sensor berechnet den Akkuwert über Seeeds stückweise lineare Kennlinie. `/telemetry` benötigt den Geräteschlüssel und einen endlichen Wert 0–100. `battery_entity` wählt alternativ einen HA-Sensor mit `%`, `V` oder `mV`; eine explizite Quelle hat Vorrang, auch wenn sie gerade ausgefallen ist. Der erste gültige Akkuwert zeichnet sofort, spätere Werte folgen dem normalen Takt. Ohne Wert steht `– %` rechts unten und ein Hinweis im Manager. `off` bleibt vollständig weiß. Schlüssel werden beim Firmwareexport nicht erneuert.
+
+## Akku-Entität ab 0.4.1
+
+Die Sensorplattform registriert zusätzlich `Akkustand` mit Geräteklasse `battery`, Einheit `%`, Zustandsklasse `measurement` und stabiler ID `<entry_id>_battery`. Sie liest ausschließlich `runtime.battery`, nicht die optionale Quelle für das Displaybild. Damit entsteht auch dann keine Rückkopplung, wenn dieser Sensor als Bildquelle gewählt wird. Ohne Gerätetelemetrie ist der Zustand unbekannt. Jede authentifizierte, gültige Telemetriemeldung sendet ein Entity-Update – auch wenn das Bild gecacht ist oder die Anzeige ausgeschaltet bleibt. Der Bildtakt und das Ruheverhalten ändern sich nicht.
 
 ## Grenzen
 
