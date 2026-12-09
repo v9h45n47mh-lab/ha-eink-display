@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from .const import PAGES
+from .weather import observations
 
 WIDTH, HEIGHT = 800, 480
 FONTS = Path(__file__).parent / "fonts"
@@ -112,14 +113,24 @@ def render(snapshot, settings):
     canvas = Canvas()
     now = snapshot["now"]
     page = snapshot["page"]
-    title = settings["text_title"] if page == "text" else PAGES[page]
+    if page == "off":
+        output = BytesIO()
+        canvas.image.save(output, format="PNG", optimize=True)
+        return output.getvalue()
+    title = (
+        settings["text_title"]
+        if page == "text"
+        else settings["weather_title"]
+        if page == "wetter"
+        else PAGES[page]
+    )
     canvas.text(20, 15, title, 30, True, 550)
     canvas.text(620, 19, now.strftime("%d.%m.%Y"), 22, width=160)
     canvas.rule(58)
     if page == "fahrplan":
         render_trains(canvas, snapshot, settings)
     elif page == "wetter":
-        render_weather(canvas, snapshot)
+        render_weather(canvas, snapshot, settings)
     elif page == "kalender":
         render_calendar(canvas, snapshot, settings)
     else:
@@ -136,7 +147,10 @@ def render(snapshot, settings):
     if page == "fahrplan" and (updated := parse_date(snapshot.get("train_updated"), now.tzinfo)):
         canvas.text(280, 450, "VRN-Abruf: " + updated.strftime("%d.%m. %H:%M"), 18)
     if snapshot.get("warnings"):
-        canvas.text(640, 450, "Hinweis", 18, True)
+        canvas.text(605, 450, "Hinweis", 18, True)
+    if snapshot.get("battery") is not None:
+        label = f"{snapshot['battery']:.0f} %"
+        canvas.text(780 - font(18).getlength(label), 450, label, 18)
     output = BytesIO()
     canvas.image.save(output, format="PNG", optimize=True)
     return output.getvalue()
@@ -228,54 +242,82 @@ def render_trains(c, snapshot, settings):
         c.text(20, 412, f"+ {len(trains) - limit} weitere Verbindungen", 18)
 
 
-def render_weather(c, snapshot):
+def render_weather(c, snapshot, settings):
     weather = snapshot.get("weather") or {}
-    attrs = weather.get("attributes", {})
-    if not weather or weather.get("state") in ("unavailable", "unknown"):
-        c.paragraph(
-            20, 90, "Wetter nicht verfügbar. Bitte eine Wetter-Entität auswählen.", bold=True
+    fields = snapshot.get("weather_fields")
+    if fields is None:
+        fields, _ = observations(settings, weather, {})
+    show_forecast = settings["weather_forecast_days"] > 0
+    top, bottom = 78, 286 if show_forecast else 424
+    condition = weather.get("state")
+    if settings["weather_show_condition"] and condition not in (None, "unavailable", "unknown"):
+        c.text(20, top, CONDITIONS.get(condition, condition), 26, True, 760)
+        top += 42
+
+    # Always fit the selected fields before the forecast/footer; no resizing of the PNG.
+    def tile(x, y, width, height, item, large=False):
+        c.text(x, y, item["label"], 19, width=width)
+        value = item["value"] + (
+            " " + item["unit"] if item["unit"] and item["value"] != "–" else ""
         )
+        size = min(82 if large else 38, max(22, height - 33))
+        while size > 22 and font(size, True).getlength(value) > width:
+            size -= 2
+        c.text(x, y + 29, value, size, True, width)
+
+    if settings["weather_layout"] == "hero" and len(fields) > 1:
+        tile(20, top, 350, bottom - top, fields[0], True)
+        rest = fields[1:]
+        columns = 1 if len(rest) <= 3 else 2
+        rows = (len(rest) + columns - 1) // columns
+        height = (bottom - top) // rows
+        for i, item in enumerate(rest):
+            width = 390 // columns
+            tile(
+                400 + (i % columns) * width, top + (i // columns) * height, width - 12, height, item
+            )
+    else:
+        columns = 1 if len(fields) == 1 else 2 if len(fields) <= 4 else 3
+        rows = (len(fields) + columns - 1) // columns
+        for i, item in enumerate(fields):
+            width, height = 768 // columns, (bottom - top) // rows
+            tile(
+                20 + (i % columns) * width,
+                top + (i // columns) * height,
+                width - 14,
+                height,
+                item,
+                len(fields) == 1,
+            )
+    if not show_forecast:
         return
-    c.text(20, 82, CONDITIONS.get(weather["state"], weather["state"]), 32, True, 760)
-    c.text(
-        20,
-        142,
-        number(attrs.get("temperature"), attrs.get("temperature_unit", "°C")),
-        88,
-        True,
-        450,
-    )
-    c.text(470, 155, "Luftfeuchte " + number(attrs.get("humidity"), " %"), 25, width=310)
-    c.text(
-        470,
-        200,
-        "Wind " + number(attrs.get("wind_speed"), " " + attrs.get("wind_speed_unit", "km/h")),
-        25,
-        width=310,
-    )
-    c.rule(270)
-    forecast = weather.get("forecast", [])
+    c.rule(299)
+    forecast = [item for item in weather.get("forecast", []) if isinstance(item, dict)]
     if not forecast:
-        c.text(20, 300, "Keine Tagesvorhersage verfügbar", 25, width=760)
-    for i, item in enumerate(forecast[:3]):
-        x = 20 + i * 256
+        c.text(20, 330, "Keine Tagesvorhersage verfügbar", 24, width=760)
+        return
+    days = settings["weather_forecast_days"]
+    unit = weather.get("attributes", {}).get("temperature_unit", "°C")
+    for i, item in enumerate(forecast[:days]):
+        width = 768 // days
+        x = 20 + i * width
         day = parse_date(item.get("datetime"), snapshot["now"].tzinfo)
         label = f"{WEEKDAYS[day.weekday()]} {day:%d.%m.}" if day else "–"
-        c.text(x, 290, label, 25, True, 240)
+        c.text(x, 314, label, 22, True, width - 12)
         c.text(
             x,
-            334,
-            number(item.get("temperature"), "°") + " / " + number(item.get("templow"), "°"),
-            30,
+            351,
+            number(item.get("temperature")) + " / " + number(item.get("templow")) + " " + unit,
+            25,
             True,
-            240,
+            width - 12,
         )
         c.text(
             x,
-            382,
+            395,
             CONDITIONS.get(item.get("condition"), clean(item.get("condition"))),
-            20,
-            width=240,
+            19,
+            width=width - 12,
         )
 
 

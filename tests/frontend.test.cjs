@@ -12,12 +12,12 @@ async function setup() {
   const dom=new JSDOM('<!doctype html><body></body>',{runScripts:'outside-only',pretendToBeVisual:true,url:'http://ha.test'});
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
-  const config={base_url:'http://ha.test:8123',page:'fahrplan',train_entity:'sensor.vrn_schulbahn',weather_entity:'weather.house',calendar_entities:['calendar.house'],text:'Hallo',text_title:'Notizen',fast_windows:'06:00-08:00,12:00-16:00',fast_interval:60,slow_interval:300,rotation_interval:300,font_size:28,schedule_enabled:true,weekly_schedule:[slot()],calendar_rules:[]};
+  const config={"weather_title": "Wetter zuhause", "weather_layout": "hero", "weather_forecast_days": 3, "weather_show_condition": true, "weather_fields": [{"metric": "temperature", "entity": "", "label": "Temperatur", "decimals": 1}, {"metric": "humidity", "entity": "", "label": "Luftfeuchte", "decimals": 0}, {"metric": "wind_speed", "entity": "", "label": "Wind", "decimals": 1}], "alternative_pages": ["wetter", "kalender", "text"], "alternative_duration": 300,base_url:'http://ha.test:8123',page:'fahrplan',train_entity:'sensor.vrn_schulbahn',weather_entity:'weather.house',calendar_entities:['calendar.house'],text:'Hallo',text_title:'Notizen',fast_windows:'06:00-08:00,12:00-16:00',fast_interval:60,slow_interval:300,rotation_interval:300,font_size:28,schedule_enabled:true,weekly_schedule:[slot()],calendar_rules:[]};
   const display={id:'testdisplay',name:'Küche <b>Display</b>',settings:config},calls=[];
   dom.window.eval(script);
   const element=dom.window.document.createElement('eink-display-panel');
   dom.window.document.body.append(element);
-  element.hass={config:{time_zone:'Europe/Berlin'},states:{'sensor.vrn_schulbahn':{attributes:{friendly_name:'VRN'}},'weather.house':{attributes:{friendly_name:'Wetter'}},'calendar.house':{attributes:{friendly_name:'Kalender'}},'calendar.schulfreie_tage':{attributes:{friendly_name:'Schulfreie Tage'}}},callApi:async(method,path,data)=>{
+  element.hass={config:{time_zone:'Europe/Berlin'},states:{'sensor.station_temperature':{state:'7.4',attributes:{friendly_name:'Außentemperatur',unit_of_measurement:'°C'}},'sensor.vrn_schulbahn':{attributes:{friendly_name:'VRN'}},'weather.house':{attributes:{friendly_name:'Wetter'}},'calendar.house':{attributes:{friendly_name:'Kalender'}},'calendar.schulfreie_tage':{attributes:{friendly_name:'Schulfreie Tage'}}},callApi:async(method,path,data)=>{
     calls.push({method,path,data});
     if(path.endsWith('displays'))return {displays:[display]};
     if(path.endsWith('preview')||path.endsWith('refresh'))return {page:'fahrplan',revision:'sample',preview:'AA==',last_render:'2026-12-09T12:00:00Z',warnings:[],schedule:{source:'Wochenplan'}};
@@ -39,7 +39,7 @@ test('UI Kit overview has escaped names and preview; setup only appears in setti
     assert.ok(root.querySelector('.settings-button svg'));
     nav(root,'settings');
     assert.ok(root.querySelector('#connection-content').hidden);
-    for(const name of ['train_entity','weather_entity','text'])assert.ok(root.querySelector(`[name="${name}"]`));
+    for(const name of ['train_entity','text'])assert.ok(root.querySelector(`[name="${name}"]`));
     assert.ok(root.querySelector('#agenda-calendars'));
     assert.match(root.querySelector('.version-info').textContent,/UI 1\.18\.1/);
   }finally{dom.window.close();}
@@ -102,5 +102,56 @@ test('invalid interval remains in editor and does not change the draft',async()=
     root.querySelector('[data-action="commit-editor"]').click();
     assert.ok(root.querySelector('#editor').open);assert.ok(root.querySelector('#editor-error [role="alert"]'));
     assert.equal(element.draft.weekly_schedule[0].start,'00:00');
+  }finally{dom.window.close();}
+});
+
+test('weather editor selects station sensor, preserves drafts and previews without saving',async()=>{
+  const {dom,element,root,calls}=await setup();try{
+    nav(root,'weather');
+    assert.ok(root.querySelector('#weather-preview').hidden);
+    change(dom,root.querySelector('#weather_title'),'Wetterstation Garten');
+    root.querySelector('[data-action="edit-weather"]').click();
+    root.querySelector('#weather-sensor').value='sensor.station_temperature';
+    root.querySelector('#weather-label').value='Außen';
+    root.querySelector('#weather-decimals').value='2';
+    root.querySelector('[data-action="commit-editor"]').click();
+    root.querySelector('[data-action="move-weather"][data-index="0"][data-direction="1"]').click();
+    nav(root,'schedule');nav(root,'weather');await element.preview();
+    assert.equal(root.querySelector('#weather_title').value,'Wetterstation Garten');
+    await element.action('weather-preview');
+    assert.ok(!root.querySelector('#weather-preview').hidden);
+    assert.ok(!calls.some(c=>c.method==='POST'&&c.path.endsWith('/settings')));
+    assert.equal(element.selected.settings.weather_title,'Wetter zuhause');
+    await element.action('save');
+    const saved=calls.find(c=>c.path.endsWith('/settings')).data;
+    assert.equal(saved.weather_title,'Wetterstation Garten');
+    assert.equal(saved.weather_fields[1].entity,'sensor.station_temperature');
+    assert.equal(saved.weather_fields[1].decimals,2);
+    assert.equal(saved.weather_fields[1].label,'Außen');
+  }finally{dom.window.close();}
+});
+
+test('off is a weekly and calendar option and disables irrelevant cadence',async()=>{
+  const {dom,element,root}=await setup();try{
+    nav(root,'schedule');root.querySelector('[data-action="edit-interval"]').click();
+    change(dom,root.querySelector('#interval-page'),'off');
+    assert.ok(root.querySelector('#interval-frequency').disabled);
+    root.querySelector('[data-action="commit-editor"]').click();
+    assert.equal(element.draft.weekly_schedule[0].page,'off');
+    assert.match(root.querySelector('#weekly-content').textContent,/Anzeige bleibt leer/);
+    root.querySelector('[data-action="edit-interval"]').click();
+    change(dom,root.querySelector('#interval-page'),'text');
+    assert.ok(!root.querySelector('#interval-frequency').disabled);
+  }finally{dom.window.close();}
+});
+
+test('alternative cards and return duration are configurable in settings',async()=>{
+  const {dom,element,root}=await setup();try{
+    nav(root,'settings');
+    const checkbox=root.querySelector('#alternative-pages input[value="wetter"]');
+    checkbox.click();
+    change(dom,root.querySelector('#alternative_duration'),'180');
+    assert.ok(!element.draft.alternative_pages.includes('wetter'));
+    assert.equal(element.draft.alternative_duration,180);
   }finally{dom.window.close();}
 });

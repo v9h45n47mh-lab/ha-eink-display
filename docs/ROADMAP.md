@@ -1,10 +1,10 @@
-# Vorgemerkt für das nächste Release nach 0.2.0
+# In Version 0.3.0 umgesetzt
 
-- Batteriestand unten rechts auf dem E-Ink-Display anzeigen, ausschließlich als Prozentwert, beispielsweise **89 %**, ohne Beschriftung.
-- Vom Nutzer ausdrücklich nur vorgemerkt; in Version 0.2.0 noch nicht implementieren.
+- Batterie unten rechts ausschließlich als Prozentwert, z. B. **89 %**; neue Empfängerfirmware nötig.
+- Weiße Tasten wechseln durch im Manager auswählbare alternative Inhalte; automatische Rückkehr zur geplanten Anzeige.
+- Grüne Taste aktualisiert die aktuelle Anzeige; neue Empfängerfirmware nötig.
+- Eigener Wetterreiter neben Übersicht und Zeitplan, Sensorzuordnung, Beschriftungen, Reihenfolge, zwei Layouts und Entwurfsvorschau.
+- Wetterstation ohne Wetter-Entität nutzbar; optional Wetterzustand und Tagesvorhersagen vom Wetteranbieter.
+- **Display aus** als Inhalt in Wochenplan, Feiertags-/Ferienregeln und Standardanzeige. Das Panel wird geleert und bleibt bis zum nächsten Inhalt weiß.
 
-- Die beiden weißen Tasten sollen zum Wechsel auf alternative Karten dienen.
-- Die grüne Taste soll die Anzeige aktualisieren.
-- Auch diese Tastenbelegung ist nur vorgemerkt und bleibt in Version 0.2.0 unverändert.
-
-- Alternative Karten sollen im E-Ink Manager konfigurierbar sein und anschließend über die beiden weißen Tasten aufgerufen werden können. Für das nächste Release vorsehen, in 0.2.0 noch nicht umsetzen.
+Die in 0.2.0 ausdrücklich zurückgestellten Merker werden erst mit diesem Release umgesetzt.

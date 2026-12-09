@@ -14,6 +14,8 @@ esphome:
     then:
       - output.turn_off: buzzer_off
       - output.turn_on: battery_enable
+      - delay: 200ms
+      - component.update: battery_voltage
 
 esp32:
   board: esp32-s3-devkitc-1
@@ -42,6 +44,7 @@ wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
   on_connect:
+    - script.execute: report_battery
     - script.execute: check_image
 
 http_request:
@@ -70,10 +73,39 @@ sensor:
   - platform: adc
     pin: GPIO1
     name: Battery Voltage
+    id: battery_voltage
     attenuation: 12db
     update_interval: 60s
     filters:
       - multiply: 2.0
+  # Approximate percentage from Seeed's voltage curve; charging affects the estimate.
+  - platform: copy
+    source_id: battery_voltage
+    id: battery_level
+    name: Battery Level
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+    filters:
+      - calibrate_linear:
+          method: exact
+          datapoints:
+            - 3.27 -> 0
+            - 3.30 -> 5
+            - 3.41 -> 10
+            - 3.49 -> 20
+            - 3.58 -> 30
+            - 3.68 -> 40
+            - 3.75 -> 50
+            - 3.80 -> 60
+            - 3.85 -> 70
+            - 3.91 -> 80
+            - 3.96 -> 90
+            - 4.15 -> 100
+      - clamp:
+          min_value: 0
+          max_value: 100
   - platform: sht4x
     temperature:
       name: Temperature
@@ -138,6 +170,9 @@ display:
       it.image(0, 0, id(screen_image), Color::BLACK, Color::WHITE);
 
 interval:
+  - interval: 60s
+    then:
+      - script.execute: report_battery
   # Kleine Statusanfrage; das Panel wird nur bei einem neuen Bild beschrieben.
   - interval: 15s
     then:
@@ -150,6 +185,22 @@ interval:
             - script.execute: check_image
 
 script:
+  - id: report_battery
+    mode: single
+    then:
+      - if:
+          condition:
+            and:
+              - wifi.connected:
+              - lambda: return !id(downloading) && id(battery_level).has_state() && !isnan(id(battery_level).state);
+          then:
+            - http_request.post:
+                url: ${display_server}/telemetry
+                request_headers:
+                  X-Eink-Key: ${display_key}
+                  Content-Type: application/json
+                json: |-
+                  root["battery"] = id(battery_level).state;
   - id: check_image
     mode: single
     then:
@@ -214,7 +265,7 @@ script:
 
 binary_sensor:
   - platform: gpio
-    name: Next Page
+    name: Refresh Image
     pin:
       number: GPIO3
       mode: INPUT
@@ -224,9 +275,9 @@ binary_sensor:
     on_press:
       - script.execute:
           id: change_page
-          direction: next
+          direction: refresh
   - platform: gpio
-    name: Refresh Image
+    name: Next Page
     pin:
       number: GPIO4
       mode: INPUT
@@ -236,7 +287,7 @@ binary_sensor:
     on_press:
       - script.execute:
           id: change_page
-          direction: refresh
+          direction: next
   - platform: gpio
     name: Previous Page
     pin:

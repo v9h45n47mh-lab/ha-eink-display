@@ -169,6 +169,8 @@ def plan_due(now, settings, selection, events=None):
         anchor.timestamp()
         + (int((now.timestamp() - anchor.timestamp()) // interval) + 1) * interval
     ]
+    if selection["page"] == "off":
+        candidates = []  # Empty panel has no periodic redraw; only plan boundaries matter.
     rows = settings["weekly_schedule"] + [
         row
         for rule in settings["calendar_rules"]

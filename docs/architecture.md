@@ -13,17 +13,18 @@ Basis: `/api/eink_display/device/<entry_id>`. Alle Anfragen brauchen `X-Eink-Key
 | `GET /status` | `{revision, page}`; eventuell fälliges Bild erzeugen |
 | `GET /image?revision=…` | genau das ausgehandelte PNG; 409 bei inzwischen anderer Revision |
 | `POST /ack` mit `{revision}` | vom Gerät ausgeführten Zeichenbefehl bestätigen; 409 für alte Revision |
-| `POST /next` / `/previous` | Seite wechseln und Auswahl speichern |
+| `POST /next` / `/previous` | Vorübergehend vorherige/nächste konfigurierte alternative Karte zeigen |
+| `POST /telemetry` mit `{battery: 89}` | endlicher Zahlenwert 0–100; übernimmt Prozentwert für das nächste Bild |
 | `POST /refresh` | Bild aus den HA-Quellen neu erzeugen |
 
 Die Revision ist ein gekürzter SHA-256-Hash des PNG. Bei unveränderten Bytes wird kein erneuter Panelrefresh ausgelöst. Die Empfängerfirmware übernimmt `loaded_revision` erst nach erfolgreichem Download und dem Displayupdate-Aufruf. Fehlgeschlagene Bestätigungen werden nachgeholt. Die Firmware validiert bei HTTPS die Serverzertifikate; lokale HTTP-Verbindungen benötigen ein vertrauenswürdiges LAN.
 
 Es gibt keinen Screenshotbrowser, keine Abhängigkeit von Dashboard-CSS und kein Login mit einem HA-Langzeittoken auf dem Gerät. ESPHome ist das Firmware-Bauwerkzeug und der Hardwaretreiber; der Device Builder muss während des Betriebs nicht laufen.
 
-## Grenzen der ersten Version
+## Grenzen
 
 - E1001 in Querformat; keine Zusage für E1002/1003/1004.
-- Fest gestaltete Seiten, keine frei verschiebbaren Widgets und keine Übernahme beliebiger Lovelace-Karten.
+- Konfigurierbare Wetterfelder in zwei festen Layouts; keine frei verschiebbaren Widgets und keine Übernahme beliebiger Lovelace-Karten.
 - Wetteranbieter muss für die Vorhersage `daily` unterstützen; aktuelle Werte funktionieren unabhängig davon.
 - Die API-Bestätigung kann keinen defekten oder falsch invertierten Bildschirm erkennen.
 - Onlinebetrieb ohne Deep Sleep; kein Versprechen einer mehrmonatigen Akkulaufzeit.
@@ -38,3 +39,15 @@ Alte Fast-/Slow-Zeitfenster werden beim Laden ohne vorhandenen Wochenplan konver
 Jeder 15-Sekunden-Tick löst die aktuell passende Regel auf. Kalenderereignisse werden für den gesamten lokalen Tag (mit exklusivem Ende) abgefragt und fünf Minuten zwischengespeichert. Änderungen der gewählten Regel erzeugen sofort ein neues Bild, auch vor der bisherigen Fälligkeit. Die Fälligkeit berücksichtigt Intervallgrenzen, Mitternacht und Zeitzonenwechsel. Eine Bestätigung des Gerätes und das Downloadprotokoll bleiben unverändert.
 
 Die Oberfläche importiert das fest eingebundene HA UI Kit 1.18.1. Navigation, Zahnrad, Formulare, Wochentage, Mehrfachauswahl, Schalter und Dialoge kommen direkt aus dem gemeinsamen Modul. Entwürfe werden pro Display im Browser gehalten; periodische Vorschauabrufe ersetzen keine Eingaben.
+
+## Wetter, Ruhezeiten und Tasten ab 0.3.0
+
+`weather_fields` enthält 1–6 Objekte mit `metric`, `entity`, `label`, `decimals`. Leere `entity` bedeutet das aktuelle Wetterattribut; ein ausgewählter Sensor ist maßgeblich und wird bei Fehlern nicht ersetzt. Wetterzustand/Vorhersage kommen aus `weather_entity`. `weather_title`, `weather_layout` (`hero`/`grid`), `weather_forecast_days` (0–3) und `weather_show_condition` bestimmen das Layout. Sensorwerte behalten ihre Einheit. Schema und Grenzen werden serverseitig validiert. `weather.py` liest nur Zustände und benötigt keinen zusätzlichen Anbieter.
+
+`POST /api/eink_display/manage/<entry_id>/weather_preview` validiert den gesamten Entwurf und rendert in einem getrennten Runtime-Objekt. Nur Administratoren dürfen es nutzen. Einstellungen, Revisionshash, Cache und Gerätebild der gespeicherten Runtime bleiben unverändert. Die Antwort enthält PNG in Base64 und Datenwarnungen.
+
+`off` wird vor Header/Fußzeile als vollständig weißes PNG gerendert. Sein Hash bleibt unabhängig von Uhrzeit und Batterie konstant. Es gibt keinen periodischen Panelrefresh; Fälligkeit ist die nächste Plangrenze. Kalenderregeln werden weiterhin ausgewertet und das Gerät bleibt mit dem 15-Sekunden-Statusabruf erreichbar.
+
+`alternative_pages` wählt aus Fahrplan/Wetter/Kalender/Text; `alternative_duration` begrenzt auf 60–3600 Sekunden. Ein Tastendruck setzt nur eine flüchtige Übersteuerung. Zeitablauf, neue Planregel, Konfigurationsänderung, Neustart oder `POST manage/<entry_id>/resume` beendet sie. Die explizite Seitenwahl über HA-select bleibt bewusst eine dauerhafte manuelle Auswahl.
+
+Neue Firmware: GPIO3 grün aktualisiert, GPIO4 weiß nächste, GPIO5 weiß vorherige Karte. Ein ADC-Copy-Sensor berechnet den Akkuprozentwert über Seeeds stückweise lineare Kennlinie. `/telemetry` verlangt den bestehenden Geräteschlüssel, akzeptiert keine nichtnumerischen/ungültigen Werte und erzwingt keinen zusätzlichen Bildrefresh. Bekannte Akkudaten erscheinen ausschließlich im nächsten regulären Frame; alte Firmware bleibt ohne Telemetrie verwendbar. Schlüssel werden beim Firmwareexport nicht erneuert.

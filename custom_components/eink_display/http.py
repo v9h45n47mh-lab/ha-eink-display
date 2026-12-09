@@ -1,14 +1,19 @@
 """Authenticated administration and per-display read/ack protocol."""
 
+import base64
 import hmac
+import math
+from zoneinfo import ZoneInfo
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, PAGES
+from .const import DOMAIN
 from .firmware import configuration
+from .renderer import render
+from .runtime import DisplayRuntime
 from .settings import validate
 
 
@@ -68,6 +73,25 @@ class ManagementView(BaseView):
     async def post(self, request, entry_id, action):
         self.admin(request)
         runtime = self.runtime(entry_id)
+        if action == "weather_preview":
+            try:
+                settings = validate(await request.json())
+            except (ValueError, TypeError) as error:
+                return web.json_response({"message": str(error)}, status=400, headers=no_cache())
+            # Separate draft runtime: preview never changes saved settings, device image or caches.
+            draft = DisplayRuntime(self.hass, runtime.entry)
+            draft.settings = settings
+            draft.battery = runtime.battery
+            now = dt_util.utcnow().astimezone(ZoneInfo(self.hass.config.time_zone))
+            snapshot = await draft.snapshot(now, "wetter")
+            png = await self.hass.async_add_executor_job(render, snapshot, settings)
+            return web.json_response(
+                {"preview": base64.b64encode(png).decode(), "warnings": snapshot["warnings"]},
+                headers=no_cache(),
+            )
+        if action == "resume":
+            await runtime.resume()
+            return web.json_response(runtime.summary(preview=True), headers=no_cache())
         if action == "settings":
             try:
                 options = validate(await request.json())
@@ -124,10 +148,23 @@ class DeviceView(BaseView):
             runtime.last_ack = dt_util.utcnow()
             runtime.ack_revision = revision
             async_dispatcher_send(self.hass, runtime.signal)
+        elif action == "telemetry":
+            try:
+                body = await request.json()
+                value = body["battery"]
+                if (
+                    type(value) not in (int, float)
+                    or not math.isfinite(value)
+                    or not 0 <= value <= 100
+                ):
+                    raise ValueError
+            except ValueError, TypeError, KeyError:
+                raise web.HTTPBadRequest() from None
+            # Fold telemetry into the next scheduled frame, avoiding extra panel refreshes.
+            runtime.battery = round(value)
+            runtime.last_seen = dt_util.utcnow()
         elif action in ("next", "previous"):
-            pages = [page for page in PAGES if page != "auto"]
-            page = pages[(pages.index(runtime.page) + (1 if action == "next" else -1)) % len(pages)]
-            await runtime.set_page(page)
+            await runtime.alternative(action)
         elif action == "refresh":
             await runtime.ensure(force=True)
         else:

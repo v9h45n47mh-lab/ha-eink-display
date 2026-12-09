@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 from .const import DEFAULTS, PAGES
 from .schedule import migrate_windows, validate_plan
+from .weather import validate_weather
 
 
 def windows(value):
@@ -83,6 +84,7 @@ def validate(value):
         ("slow_interval", 60, 86400),
         ("rotation_interval", 60, 86400),
         ("font_size", 22, 38),
+        ("alternative_duration", 60, 3600),
     ):
         number = data[key]
         if (
@@ -98,6 +100,20 @@ def validate(value):
     if "weekly_schedule" not in value and "fast_windows" in value:
         data["weekly_schedule"] = migrate_windows(data, windows(data["fast_windows"]))
     validate_plan(data)
+    validate_weather(data)
+    alternatives = data["alternative_pages"]
+    if (
+        not isinstance(alternatives, list)
+        or len(alternatives) > 4
+        or any(
+            not isinstance(page, str) or page not in ("fahrplan", "wetter", "kalender", "text")
+            for page in alternatives
+        )
+        or len(set(alternatives)) != len(alternatives)
+    ):
+        raise ValueError(
+            "Alternative Karten: Fahrplan, Wetter, Kalender oder Text einmal auswählen."
+        )
     return data
 
 

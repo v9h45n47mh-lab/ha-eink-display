@@ -14,6 +14,7 @@ from custom_components.eink_display.renderer import render  # noqa: E402
 now = datetime(2026, 12, 9, 13, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 snapshot = {
     "now": now,
+    "battery": 89,
     "train_updated": now.isoformat(),
     "trains": [
         {
@@ -80,4 +81,19 @@ for page in ("fahrplan", "wetter", "kalender", "text"):
         "text": "Willkommen zuhause!\n\nBitte die Blumen gießen.\n\nAbends gemeinsam kochen.",
     }
     (output / (page + ".png")).write_bytes(render(data, settings))
+station = {
+    **snapshot,
+    "page": "wetter",
+    "weather_fields": [
+        {"label": "Außen", "value": "7,5", "unit": "°C"},
+        {"label": "Luftfeuchte", "value": "74", "unit": "%"},
+        {"label": "Wind", "value": "11,0", "unit": "km/h"},
+        {"label": "Windböen", "value": "22,0", "unit": "km/h"},
+        {"label": "Regen heute", "value": "0,4", "unit": "mm"},
+        {"label": "Luftdruck", "value": "1013", "unit": "hPa"},
+    ],
+}
+(output / "wetterstation.png").write_bytes(
+    render(station, {**DEFAULTS, "weather_layout": "grid", "weather_title": "Wetterstation Garten"})
+)
 print(output)

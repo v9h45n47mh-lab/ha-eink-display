@@ -1,7 +1,7 @@
 """Constants for E-Ink Display Manager."""
 
 DOMAIN = "eink_display"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 NAME = "E-Ink Display Manager"
 PAGES = {
     "fahrplan": "Fahrplan",
@@ -9,12 +9,24 @@ PAGES = {
     "kalender": "Kalender",
     "text": "Text",
     "auto": "Seitenwechsel",
+    "off": "Display aus",
 }
 DEFAULTS = {
     "base_url": "http://homeassistant.local:8123",
     "page": "fahrplan",
     "train_entity": "sensor.vrn_schulbahn",
     "weather_entity": "",
+    "weather_title": "Wetter zuhause",
+    "weather_layout": "hero",
+    "weather_forecast_days": 3,
+    "weather_show_condition": True,
+    "weather_fields": [
+        {"metric": "temperature", "entity": "", "label": "Temperatur", "decimals": 1},
+        {"metric": "humidity", "entity": "", "label": "Luftfeuchte", "decimals": 0},
+        {"metric": "wind_speed", "entity": "", "label": "Wind", "decimals": 1},
+    ],
+    "alternative_pages": ["wetter", "kalender", "text"],
+    "alternative_duration": 300,
     "calendar_entities": [],
     "text": "Willkommen zuhause!",
     "text_title": "Notizen",

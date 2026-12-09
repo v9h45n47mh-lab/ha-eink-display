@@ -15,6 +15,7 @@ from .const import DOMAIN
 from .renderer import parse_date, render
 from .schedule import plan_due, resolve
 from .settings import validate
+from .weather import observations
 
 LOGGER = logging.getLogger(__name__)
 
@@ -40,6 +41,8 @@ class DisplayRuntime:
         self.schedule_warnings = []
         self.unsub = None
         self.page = "fahrplan"
+        self.battery = None
+        self.override = None
 
     @property
     def device_info(self):
@@ -71,9 +74,11 @@ class DisplayRuntime:
             self.cache.clear()
             self.calendar_cache.clear()
             self.due = 0
+            self.override = None
         await self.ensure()
 
     async def set_page(self, page):
+        self.override = None
         updated = validate(
             {
                 **self.settings,
@@ -94,13 +99,37 @@ class DisplayRuntime:
             key
             for key, enabled in (
                 ("fahrplan", self.settings["train_entity"]),
-                ("wetter", self.settings["weather_entity"]),
+                (
+                    "wetter",
+                    self.settings["weather_entity"]
+                    or any(f["entity"] for f in self.settings["weather_fields"]),
+                ),
                 ("kalender", self.settings["calendar_entities"]),
                 ("text", self.settings["text"]),
             )
             if enabled
         ] or ["text"]
         return pages[int(now.timestamp()) // self.settings["rotation_interval"] % len(pages)]
+
+    async def alternative(self, direction):
+        pages = self.settings["alternative_pages"]
+        if not pages:
+            return
+        await self.ensure()
+        now = dt_util.utcnow().astimezone(ZoneInfo(self.hass.config.time_zone))
+        index = pages.index(self.page) if self.page in pages else (-1 if direction == "next" else 0)
+        page = pages[(index + (1 if direction == "next" else -1)) % len(pages)]
+        events, _ = await self.calendar_schedule(now)
+        self.override = {
+            "page": page,
+            "until": now.timestamp() + self.settings["alternative_duration"],
+            "base": resolve(now, self.settings, events),
+        }
+        await self.ensure(force=True)
+
+    async def resume(self):
+        self.override = None
+        await self.ensure(force=True)
 
     async def service(self, domain, name, data):
         async with asyncio.timeout(12):
@@ -159,7 +188,7 @@ class DisplayRuntime:
         return events, warnings
 
     async def snapshot(self, now, page):
-        data = {"now": now, "page": page, "warnings": []}
+        data = {"now": now, "page": page, "warnings": [], "battery": self.battery}
         if page == "fahrplan":
             entity = self.settings["train_entity"]
             state = self.hass.states.get(entity) if entity else None
@@ -180,15 +209,19 @@ class DisplayRuntime:
             state = self.hass.states.get(entity) if entity else None
             if state:
                 data["weather"] = {"state": state.state, "attributes": dict(state.attributes)}
+            if self.settings["weather_forecast_days"] and state:
                 cached = self.cache.get("weather")
                 if not cached or cached[0] <= now.timestamp():
                     try:
                         response = await self.service(
                             "weather", "get_forecasts", {"entity_id": entity, "type": "daily"}
                         )
+                        forecasts = response.get(entity, {}).get("forecast", [])
+                        if not isinstance(forecasts, list):
+                            raise ValueError("Invalid forecast response")
                         cached = (
                             now.timestamp() + 1800,
-                            response.get(entity, {}).get("forecast", []),
+                            [item for item in forecasts if isinstance(item, dict)],
                             "",
                         )
                     except Exception:
@@ -201,6 +234,10 @@ class DisplayRuntime:
                 data["weather"]["forecast"] = cached[1]
                 if cached[2]:
                     data["warnings"].append(cached[2])
+            data["weather_fields"], warnings = observations(
+                self.settings, data.get("weather", {}), self.hass.states
+            )
+            data["warnings"].extend(warnings)
         elif page == "kalender":
             entities = self.settings["calendar_entities"]
             if not entities:
@@ -253,6 +290,15 @@ class DisplayRuntime:
             now = dt_util.utcnow().astimezone(ZoneInfo(self.hass.config.time_zone))
             events, self.schedule_warnings = await self.calendar_schedule(now, force)
             selection = resolve(now, self.settings, events)
+            if self.override:
+                if now.timestamp() >= self.override["until"] or selection != self.override["base"]:
+                    self.override = None
+                else:
+                    selection = {
+                        "page": self.override["page"],
+                        "interval": self.settings["slow_interval"],
+                        "source": "Alternative Karte",
+                    }
             if (
                 self.png
                 and not force
@@ -275,6 +321,8 @@ class DisplayRuntime:
             if selection["page"] == "auto":
                 interval = self.settings["rotation_interval"]
                 self.due = min(self.due, (int(now.timestamp()) // interval + 1) * interval)
+            if self.override:
+                self.due = min(self.due, self.override["until"])
             async_dispatcher_send(self.hass, self.signal)
 
     def summary(self, preview=False):
@@ -291,6 +339,8 @@ class DisplayRuntime:
             "last_ack": self.last_ack.isoformat() if self.last_ack else None,
             "ack_revision": self.ack_revision,
             "next_refresh": self.due,
+            "battery": self.battery,
+            "alternative_until": self.override["until"] if self.override else None,
         }
         if preview:
             result["preview"] = base64.b64encode(self.png).decode()
