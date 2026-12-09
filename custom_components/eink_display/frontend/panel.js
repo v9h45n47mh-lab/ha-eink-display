@@ -1,12 +1,12 @@
-import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, textareaField, weekdayPicker, multiSelect, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
+import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, weekdayPicker, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
 
-const VERSION = '0.3.0';
-const pages = {fahrplan:'Fahrplan', wetter:'Wetter', kalender:'Kalender', text:'Text', auto:'Seitenwechsel', off:'Display aus'};
+const VERSION = '0.4.0';
+const pages = {fahrplan:'Fahrplan', wetter:'Wetter', off:'Display aus'};
 const metrics = {temperature:'Temperatur',apparent_temperature:'Gefühlt',humidity:'Luftfeuchte',wind_speed:'Wind',wind_gust_speed:'Windböen',wind_bearing:'Windrichtung',pressure:'Luftdruck',precipitation:'Regen',uv_index:'UV-Index',illuminance:'Helligkeit',custom:'Eigener Messwert'};
 const weekdays = ['Mo','Di','Mi','Do','Fr','Sa','So'];
 const clone = value => JSON.parse(JSON.stringify(value));
 const pageOptions = Object.entries(pages).map(([value,label]) => ({value,label}));
-const freshInterval = () => ({days:[0,1,2,3,4,5,6],start:'00:00',end:'23:59',page:'fahrplan',interval:300});
+const freshInterval = () => ({days:[0,1,2,3,4,5,6],start:'00:00',end:'23:59',page:'fahrplan',alternative_page:'wetter',interval:300});
 
 class EinkDisplayPanel extends HTMLElement {
   constructor() {
@@ -26,6 +26,7 @@ class EinkDisplayPanel extends HTMLElement {
         this.dirty();
       }
       if(target.id==='interval-page') this.offInterval();
+      if(target.name==='page') this.offFallback();
     };
     this.shadowRoot.addEventListener('input', this.inputListener);
     this.shadowRoot.addEventListener('change', this.inputListener);
@@ -56,8 +57,18 @@ class EinkDisplayPanel extends HTMLElement {
     if (save) { save.disabled = this.busy || !this.changed; save.querySelector('span').textContent = this.changed ? 'Änderungen speichern' : 'Gespeichert'; }
   }
   offInterval() {
-    const page=this.shadowRoot.getElementById('interval-page'),frequency=this.shadowRoot.getElementById('interval-frequency');
-    if(frequency) frequency.disabled=page?.value==='off';
+    const root=this.shadowRoot,page=root.getElementById('interval-page'),options=root.getElementById('interval-options');
+    if(options) options.hidden=page.value==='off';
+    const frequency=root.getElementById('interval-frequency'),alt=root.getElementById('interval-alternative');
+    if(frequency) frequency.disabled=page.value==='off';
+    if(alt){alt.disabled=page.value==='off';for(const option of alt.options)option.disabled=option.value===page.value;if(alt.value===page.value)alt.value='';}
+  }
+  offFallback() {
+    const root=this.shadowRoot,off=this.draft.page==='off',options=root.getElementById('fallback-options');
+    if(options)options.hidden=off;
+    if(!off && !this.draft.slow_interval){this.draft.slow_interval=300;root.getElementById('slow_interval').value=300;}
+    const alt=root.getElementById('alternative_page');
+    if(alt){for(const option of alt.options)option.disabled=option.value===this.draft.page;if(alt.value===this.draft.page){alt.value='';this.draft.alternative_page='';}}
   }
   message(text, error=false) {
     const node = this.shadowRoot.querySelector('#message');
@@ -69,7 +80,8 @@ class EinkDisplayPanel extends HTMLElement {
     if (img && result.preview && img.dataset.revision !== result.revision) {
       img.src = 'data:image/png;base64,' + result.preview; img.dataset.revision = result.revision;
     }
-    const values = {rendered:this.date(result.last_render),confirmed:this.date(result.last_ack),seen:this.date(result.last_seen),active:pages[result.page] || '–',rule:result.schedule?.source || '–',refresh:result.next_refresh ? this.date(result.next_refresh*1000) : '–',warnings:(result.warnings || []).join(' ')};
+    const values = {rendered:this.date(result.last_render),confirmed:this.date(result.last_ack),seen:this.date(result.last_seen),active:pages[result.page] || '–',rule:result.schedule?.source || '–',refresh:result.page==='off'?'Keine – Display aus':result.next_refresh ? this.date(result.next_refresh*1000) : '–',battery:result.battery===null||result.battery===undefined?'Noch kein Messwert':result.battery+' %',batteryinfo:result.battery_warning||('Quelle: '+(result.battery_source||'Display')),warnings:(result.warnings || []).join(' ')};
+    for(const name of ['refresh','resume']){const control=this.shadowRoot.querySelector('[data-action="'+name+'"]');if(control)control.disabled=this.busy||result.page==='off'||(name==='resume'&&!result.alternative_until);}
     for (const [id,value] of Object.entries(values)) { const node = this.shadowRoot.getElementById(id); if (node) node.textContent = value; }
   }
   async preview() {
@@ -93,48 +105,53 @@ class EinkDisplayPanel extends HTMLElement {
   entitySelect(key,label,domain) {
     return this.select(key,label,[{value:'',label:'Keine'},...this.entities(domain,this.draft[key]).map(e=>({...e,label:e.label+' · '+e.value}))]);
   }
-  intervals(group) { return group === 'weekly' ? this.draft.weekly_schedule : this.draft.calendar_rules[Number(group)].intervals; }
+  alternativeOptions() { return [{value:'',label:'Keine'},...pageOptions.filter(p=>p.value!=='off')]; }
+  intervals(group) { return group === 'weekly' ? this.draft.weekly_schedule : this.draft.exception_schedule; }
   planRows(group) {
-    const rows = this.intervals(group);
-    return rows.map((item,index) => row({title:`${item.days.map(day=>weekdays[day]).join(', ')} · ${item.start}–${item.end}`,
-      description:item.page==='off'?'Display aus · Anzeige bleibt leer':`${pages[item.page]} · alle ${item.interval/60} Minuten`,trailing:
-      iconButton({icon:'edit',label:'Intervall bearbeiten',action:'edit-interval',data:{group,index}}) +
-      iconButton({icon:'copy',label:'Intervall kopieren',action:'copy-interval',data:{group,index}}) +
+    const rows=this.intervals(group);
+    return rows.map((item,index)=>row({title:`${item.days.map(day=>weekdays[day]).join(', ')} · ${item.start}–${item.end}`,
+      description:item.page==='off'?'Display aus · keine Aktualisierung':`${pages[item.page]} · alle ${item.interval/60} Minuten · Alternative: ${pages[item.alternative_page]||'keine'}`,trailing:
+      iconButton({icon:'edit',label:'Intervall bearbeiten',action:'edit-interval',data:{group,index}})+
+      iconButton({icon:'up',label:'Intervall nach oben',action:'move-interval',disabled:index===0,data:{group,index,direction:-1}})+
+      iconButton({icon:'down',label:'Intervall nach unten',action:'move-interval',disabled:index===rows.length-1,data:{group,index,direction:1}})+
+      iconButton({icon:'copy',label:'Intervall kopieren',action:'copy-interval',data:{group,index}})+
       iconButton({icon:'trash',label:'Intervall entfernen',action:'delete-interval',danger:true,data:{group,index}})
-    })).join('') + button({label:'Intervall',icon:'add',action:'add-interval',data:{group}});
+    })).join('')+button({label:'Intervall',icon:'add',action:'add-interval',data:{group}})+button({label:'Nach Zeit sortieren',action:'sort-intervals',data:{group},disabled:rows.length<2});
   }
   scheduleContent() {
-    const s = this.draft;
-    return section({id:'plan-mode',title:'Automatische Anzeige',content:row({title:'Wochenplan verwenden',description:'Inhalt und Aktualisierung nach Wochentag und Uhrzeit.',trailing:toggle({label:'Wochenplan verwenden',action:'schedule-toggle',checked:s.schedule_enabled,iconOnly:true})})}) +
-      section({id:'weekly',title:'Wochenplan',content:this.planRows('weekly')}) +
+    const s=this.draft;
+    return section({id:'plan-mode',title:'Automatische Anzeige',content:row({title:'Wochenplan verwenden',description:'Hauptansicht, alternative Ansicht und Aktualisierung je Zeitintervall.',trailing:toggle({label:'Wochenplan verwenden',action:'schedule-toggle',checked:s.schedule_enabled,iconOnly:true})})})+
+      section({id:'weekly',title:'Wochenplan',content:this.planRows('weekly')})+
       section({id:'exceptions',title:'Feiertage und Ferien',content:
-        '<p class="hint">Ein Termin im ausgewählten Kalender aktiviert die Regel für den ganzen Tag. Die erste passende Kalenderregel hat Vorrang; außerhalb ihrer Intervalle gilt der Wochenplan.</p>' +
-        s.calendar_rules.map((rule,index) => section({id:'calendar-rule-'+index,title:rule.name,trailing:
-          iconButton({icon:'edit',label:'Kalenderregel bearbeiten',action:'edit-rule',data:{index}}) +
-          iconButton({icon:'up',label:'Kalenderregel nach oben',action:'move-rule',disabled:index===0,data:{index,direction:-1}}) +
-          iconButton({icon:'down',label:'Kalenderregel nach unten',action:'move-rule',disabled:index===s.calendar_rules.length-1,data:{index,direction:1}}) +
-          iconButton({icon:'trash',label:'Kalenderregel entfernen',action:'delete-rule',danger:true,data:{index}}),
-          content:`<p class="hint">${escape(rule.calendars.join(', '))}${rule.match ? ' · Titel enthält „'+escape(rule.match)+'“' : ' · alle Termine'}</p>`+this.planRows(String(index))})).join('') +
-        button({label:'Kalenderregel',icon:'add',action:'add-rule'})}) +
-      notice('Display aus leert das Panel einschließlich Fußzeile. Es bleibt erreichbar und zeigt zum nächsten aktiven Intervall wieder Inhalt. ') +
-      notice('Zeiten gelten in '+this._hass.config.time_zone+'. Beginn inklusive, Ende exklusive; 23:59 bedeutet bis Tagesende. Über Nacht zwei Intervalle anlegen. Überschneidungen innerhalb eines Plans werden beim Speichern abgewiesen.') +
+        this.entitySelect('exception_calendar','Kalender für Feiertage und Ferien','calendar')+
+        '<p class="hint">Ein Termin in diesem Kalender aktiviert die folgenden Intervalle für den gesamten Tag. Außerhalb dieser Intervalle gilt der Wochenplan.</p>'+this.planRows('exception')})+
+      notice('Display aus: einmal leeren, danach keine Bildaktualisierung und keine Tastenansicht bis zum nächsten aktiven Intervall. Das Gerät bleibt für den Zeitplan erreichbar.')+
+      notice('Zeiten gelten in '+this._hass.config.time_zone+'. Beginn inklusive, Ende exklusive; 23:59 bedeutet bis Tagesende. Über Nacht zwei Intervalle anlegen. Überschneidungen sind nicht erlaubt. Die Sortierung verändert die Anzeige-Reihenfolge, nicht die Ausführungszeit.')+
       section({id:'fallback',title:'Außerhalb der Intervalle / manuelle Anzeige',content:
-        this.select('page','Standardinhalt',pageOptions) + this.input('slow_interval','Aktualisieren alle … Sekunden','number',{min:60,max:86400}) +
-        '<p class="hint">Diese Anzeige gilt bei Lücken im Wochenplan oder ausgeschaltetem Wochenplan. Bildintervalle verändern die Datenabrufe der VRN-Integration nicht.</p>'});
+        this.select('page','Hauptansicht',pageOptions)+'<div id="fallback-options" class="fallback-options">'+
+        this.select('alternative_page','Alternative Ansicht über Tasten',this.alternativeOptions())+
+        this.input('slow_interval','Aktualisieren alle … Sekunden','number',{min:60,max:86400})+'</div>'});
+  }
+  trainContent() {
+    return section({id:'train-page',title:'Fahrplananzeige gestalten',content:
+      this.entitySelect('train_entity','VRN-Schulbahn-Entität','sensor')+
+      this.input('train_title','Seitentitel','text',{maxLength:80})+
+      this.input('font_size','Schriftgröße','number',{min:22,max:38})+
+      this.input('train_max_connections','Maximale Verbindungen','number',{min:1,max:3})+
+      row({title:'Gleise anzeigen',trailing:toggle({label:'Gleise anzeigen',action:'train-platforms',checked:this.draft.train_show_platforms,iconOnly:true})})+
+      row({title:'Verspätungsgründe anzeigen',trailing:toggle({label:'Verspätungsgründe anzeigen',action:'train-messages',checked:this.draft.train_show_messages,iconOnly:true})})+
+      '<p class="hint">Die Entität muss das Attribut display_trips liefern. Beobachtete Verbindungen und Datenabrufe werden weiterhin in der VRN-Schulbahn-Integration eingerichtet. Je nach Schriftgröße passen weniger Verbindungen auf das Display.</p>'})+
+      section({id:'train-design-preview',title:'Entwurf als Displaybild',content:button({label:'Vorschau erzeugen',action:'train-preview'})+
+        '<div id="train-preview-message" role="status">Vorschau ohne Speichern oder Umschalten des Displays.</div><img id="train-preview" alt="Fahrplanentwurf" width="800" height="480" hidden>'});
   }
   settingsContent() {
-    const s=this.draft;
-    return section({id:'sources',title:'Inhalte und Datenquellen',content:
-      this.entitySelect('train_entity','Fahrplan','sensor') + '<p class="hint">VRN Schulbahn mit dem Attribut display_trips.</p>' +
-      multiSelect({id:'agenda-calendars',label:'Kalender für die Agenda',items:this.entities('calendar',s.calendar_entities),values:s.calendar_entities,action:'agenda-calendars'}) +
-      this.input('text_title','Titel der Textseite','text',{maxLength:80}) +
-      textareaField({id:'text',name:'text',label:'Freier Text',value:s.text,maxLength:3000,rows:6})}) +
-      section({id:'appearance',title:'Darstellung',content:this.input('font_size','Schriftgröße','number',{min:22,max:38}) +
-        this.input('rotation_interval','Seitenwechsel alle … Sekunden','number',{min:60,max:86400,hint:'Beim Inhalt Seitenwechsel wechseln alle konfigurierten Inhalte automatisch.'})}) +
-      section({id:'alternatives',title:'Alternative Karten und Tasten',content:
-        multiSelect({id:'alternative-pages',label:'Karten für die weißen Tasten',items:pageOptions.filter(p=>!['auto','off'].includes(p.value)),values:s.alternative_pages,action:'alternative-pages'}) +
-        this.input('alternative_duration','Zur geplanten Anzeige zurück nach … Sekunden','number',{min:60,max:3600}) +
-        '<p class="hint">Weiße Tasten: vorherige / nächste ausgewählte Karte. Grüne Taste: aktuelle Anzeige aktualisieren. Spätestens beim nächsten Zeitfenster endet die alternative Anzeige. Wetter im Reiter Wetter konfigurieren; Fahrplan, Agenda und Text unter Inhalte und Datenquellen. Für die neue Tastenbelegung und Batterieanzeige die Empfänger-Konfiguration aus 0.3.0 installieren.</p>'}) +
+    return section({id:'battery-settings',title:'Akkuanzeige',content:
+      this.entitySelect('battery_entity','Batteriesensor des Displays (optional)','sensor')+
+      '<p class="hint">Ohne Auswahl wird der Wert der Empfängerfirmware verwendet. Alternativ einen Batteriesensor in Prozent (%) oder die Batteriespannung (V / mV) wählen. Spannungen werden näherungsweise in Prozent umgerechnet. Ohne Messwert steht unten rechts „– %“.</p>'+
+      row({title:'Aktueller Akkustand',trailing:'<span id="battery">–</span>'})+'<p id="batteryinfo" role="status"></p>'})+
+      section({id:'alternatives',title:'Tasten',content:
+        this.input('alternative_duration','Zur Hauptansicht zurück nach … Sekunden','number',{min:60,max:3600})+
+        '<p class="hint">Die alternative Ansicht wird pro Zeitintervall im Zeitplan gewählt. Weiße Tasten wechseln zwischen Hauptansicht und Alternative; die grüne Taste aktualisiert. Der nächste Programmwechsel beendet die alternative Anzeige. Im Modus Display aus sind diese Aktionen pausiert. Tastenbelegung ab Empfängerfirmware 0.3.0.</p>'})+
       section({id:'connection',title:'Display einmalig verbinden',expanded:false,content:
         '<p class="hint">Die Empfänger-Konfiguration einmal in ESPHome installieren. Inhalte und Zeitplan werden anschließend hier geändert.</p>' +
         this.input('base_url','Lokale Home-Assistant-Adresse','url',{hint:'Änderungen zuerst speichern und anschließend eine neue Empfänger-Konfiguration installieren.'}) +
@@ -164,7 +181,7 @@ class EinkDisplayPanel extends HTMLElement {
       section({id:'weather-design-preview',title:'Entwurf als Displaybild',content:
         '<p class="hint">Vorschau mit aktuellen HA-Daten, ohne den Entwurf zu speichern oder das Display umzuschalten.</p>'+button({label:'Vorschau erzeugen',action:'weather-preview'})+
         '<div id="weather-preview-message" role="status">Nach Änderungen die Vorschau neu erzeugen.</div><img id="weather-preview" alt="Wetterentwurf" width="800" height="480" hidden>'})+
-      notice('Mit Änderungen speichern wird die Wetterseite übernommen. Im Zeitplan als Inhalt Wetter auswählen oder unter Einstellungen als alternative Karte aktivieren.');
+      notice('Mit Änderungen speichern wird die Wetterseite übernommen. Im Zeitplan als Inhalt Wetter auswählen oder dort als alternative Ansicht festlegen.');
   }
   openWeather(index=null) {
     const item=index===null?{metric:'temperature',entity:'',label:'Temperatur',decimals:1}:this.draft.weather_fields[index];
@@ -180,6 +197,7 @@ class EinkDisplayPanel extends HTMLElement {
       row({title:'Aktueller Inhalt',trailing:'<span id="active">–</span>'}) +
       row({title:'Aktive Regel',trailing:'<span id="rule">–</span>'}) +
       row({title:'Stand',trailing:'<span id="rendered">–</span>'}) +
+      row({title:'Akkustand',trailing:'<span id="battery">–</span>'})+'<p id="batteryinfo" role="status"></p>'+
       row({title:'Nächste Aktualisierung',trailing:'<span id="refresh">–</span>'}) +
       '<div id="warnings" role="status"></div>' + button({label:'Jetzt aktualisieren',icon:'refresh',action:'refresh'}) + button({label:'Alternative Karte beenden',action:'resume'})}) +
       section({id:'device-status',title:'Verbindung',expanded:false,content:
@@ -191,21 +209,22 @@ class EinkDisplayPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${UI_CSS}
       :host{display:block;min-height:100vh;background:var(--primary-background-color,#fafafa)}
       .eink-shell{max-width:1000px;margin:16px auto;padding:0 12px}.eink-selector{padding:8px 16px 0}
-      #preview,#weather-preview{display:block;width:100%;height:auto;aspect-ratio:5/3;object-fit:contain;background:#fff;image-rendering:pixelated;border:1px solid var(--divider-color,#ddd)}
-      #weather-preview[hidden]{display:none}
+      #preview,#weather-preview,#train-preview{display:block;width:100%;height:auto;aspect-ratio:5/3;object-fit:contain;background:#fff;image-rendering:pixelated;border:1px solid var(--divider-color,#ddd)}
+      #weather-preview[hidden],#train-preview[hidden],.interval-options[hidden],.fallback-options[hidden]{display:none}
       #warnings{color:var(--error-color,#db4437)}.eink-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
       @media(max-width:600px){.eink-shell{margin:8px auto;padding:0 8px}.eink-editor-grid{grid-template-columns:1fr}}
     </style>${panelHeader({title:'E-Ink Manager',dirty:this.changed,busy:this.busy,reload:false,save:!!this.selected})}
-    <div class="eink-shell"><ha-card>${navigation({label:'E-Ink Manager',items:[{id:'overview',label:'Übersicht'},{id:'schedule',label:'Zeitplan'},{id:'weather',label:'Wetter'}],active:this.tab,help:false})}
+    <div class="eink-shell"><ha-card>${navigation({label:'E-Ink Manager',items:[{id:'overview',label:'Übersicht'},{id:'schedule',label:'Zeitplan'},{id:'train',label:'Fahrplan'},{id:'weather',label:'Wetter'}],active:this.tab,help:false})}
     <div id="message" aria-live="polite"></div>
     ${!this.draft ? '<main>'+notice('Noch kein Display eingerichtet. Unter Einstellungen → Geräte & Dienste E-Ink Display Manager hinzufügen.')+button({label:'Erneut laden',action:'reload'})+'</main>' :
       '<div class="eink-selector">'+selectField({id:'device',label:'Display',value:this.selected.id,options:this.displays.map(d=>({value:d.id,label:d.name}))})+'</div><main>'+(
-        this.tab==='settings' ? this.settingsContent() : this.tab==='schedule' ? this.scheduleContent() : this.tab==='weather' ? this.weatherContent() : this.overviewContent())+
+        this.tab==='settings' ? this.settingsContent() : this.tab==='schedule' ? this.scheduleContent() : this.tab==='weather' ? this.weatherContent() : this.tab==='train' ? this.trainContent() : this.overviewContent())+
       versionInfo({frontend:VERSION,ui:UI_VERSION})+'</main>'}
     </ha-card></div><div id="dialogs"></div>`;
     this.shadowRoot.querySelector('#device')?.addEventListener('change',event=>{
       this.selected=this.displays.find(d=>d.id===event.target.value); this.lastPreview=null; this.render(); this.preview();
     });
+    if(this.draft) this.offFallback();
     if(this.lastPreview) this.paintPreview(this.lastPreview);
   }
   openInterval(group,index=null,copy=false) {
@@ -214,15 +233,9 @@ class EinkDisplayPanel extends HTMLElement {
     this.openEditor('Zeitintervall',weekdayPicker({id:'interval-days',values:item.days})+
       '<div class="eink-editor-grid">'+field({id:'interval-start',label:'Von',type:'time',value:item.start})+
       field({id:'interval-end',label:'Bis',type:'time',value:item.end,hint:'23:59 = bis Tagesende'})+
-      selectField({id:'interval-page',label:'Inhalt',value:item.page,options:pageOptions})+
-      field({id:'interval-frequency',label:'Aktualisieren alle … Minuten',type:'number',value:item.interval/60,min:1,max:1440,step:1})+'</div>');
-  }
-  openRule(index=null) {
-    const rule=index===null?{name:'Feiertage / Ferien',calendars:[],match:''}:this.draft.calendar_rules[index];
-    this.editing={kind:'rule',index};
-    this.openEditor('Kalenderregel',field({id:'rule-name',label:'Name',value:rule.name,maxLength:80})+
-      multiSelect({id:'rule-calendars',label:'Kalender für freie Tage',items:this.entities('calendar',rule.calendars),values:rule.calendars})+
-      field({id:'rule-match',label:'Termintitel enthält (optional)',value:rule.match,maxLength:100,hint:'Leer = alle Termine. Zum Beispiel Ferien, wenn derselbe Kalender auch Feiertage enthält.'}));
+      selectField({id:'interval-page',label:'Hauptansicht',value:item.page,options:pageOptions})+'</div><div id="interval-options" class="interval-options">'+
+      selectField({id:'interval-alternative',label:'Alternative Ansicht über Tasten',value:item.alternative_page,options:this.alternativeOptions()})+
+      field({id:'interval-frequency',label:'Aktualisieren alle … Minuten',type:'number',value:item.interval?item.interval/60:5,min:1,max:1440,step:1})+'</div>');
   }
   openEditor(title,content) {
     this.shadowRoot.querySelector('#dialogs').innerHTML=dialog({id:'editor',title,content:content+'<div id="editor-error"></div>',actions:button({label:'Abbrechen',action:'cancel-editor'})+button({label:'Übernehmen',action:'commit-editor',variant:'primary'})});
@@ -233,8 +246,8 @@ class EinkDisplayPanel extends HTMLElement {
     const checked=id=>[...root.getElementById(id).querySelectorAll('input[type="checkbox"]:checked')].map(e=>e.value);
     const editor=this.editing;
     if(editor.kind==='interval') {
-      const item={days:checked('interval-days').map(Number),start:value('interval-start'),end:value('interval-end'),page:value('interval-page'),interval:Number(value('interval-frequency'))*60};
-      if(!item.days.length || !item.start || !item.end || item.start>=item.end || !Number.isInteger(item.interval) || item.interval<60 || item.interval>86400) {
+      const item={days:checked('interval-days').map(Number),start:value('interval-start'),end:value('interval-end'),page:value('interval-page'),alternative_page:value('interval-page')==='off'?'':value('interval-alternative'),interval:value('interval-page')==='off'?null:Number(value('interval-frequency'))*60};
+      if(!item.days.length || !item.start || !item.end || item.start>=item.end || (item.page!=='off'&&(!Number.isInteger(item.interval)||item.interval<60||item.interval>86400))) {
         root.getElementById('editor-error').innerHTML=notice('Tage, gültige Zeiten und Aktualisierung zwischen 1 und 1440 Minuten angeben.',{error:true}); return;
       }
       const rows=this.intervals(editor.group);
@@ -245,11 +258,6 @@ class EinkDisplayPanel extends HTMLElement {
         root.getElementById('editor-error').innerHTML=notice('Beschriftung und 0–2 Nachkommastellen angeben; Regen, Helligkeit und eigene Werte benötigen einen Sensor.',{error:true});return;
       }
       if(editor.index===null) this.draft.weather_fields.push(item);else this.draft.weather_fields[editor.index]=item;
-    } else {
-      const rule={name:value('rule-name').trim(),calendars:checked('rule-calendars'),match:value('rule-match')};
-      if(!rule.name || !rule.calendars.length) {root.getElementById('editor-error').innerHTML=notice('Name und mindestens einen Kalender angeben.',{error:true});return;}
-      if(editor.index===null) this.draft.calendar_rules.push({...rule,intervals:[{...freshInterval(),page:'wetter'}]});
-      else this.draft.calendar_rules[editor.index]={...this.draft.calendar_rules[editor.index],...rule};
     }
     root.querySelector('#editor').close(); this.render();
   }
@@ -258,9 +266,9 @@ class EinkDisplayPanel extends HTMLElement {
     if(action==='menu') return this.dispatchEvent(new CustomEvent('hass-toggle-menu',{bubbles:true,composed:true}));
     if(action==='navigate') {this.tab=data.page;this.render();this.preview();return;}
     if(action==='schedule-toggle') {this.draft.schedule_enabled=checked;this.render();return;}
-    if(action==='agenda-calendars') {this.draft.calendar_entities=value;this.dirty();return;}
+    if(action==='train-platforms'){this.draft.train_show_platforms=checked;this.dirty();return;}
+    if(action==='train-messages'){this.draft.train_show_messages=checked;this.dirty();return;}
     if(action==='weather-condition') {this.draft.weather_show_condition=checked;this.dirty();return;}
-    if(action==='alternative-pages') {this.draft.alternative_pages=value;this.dirty();return;}
     if(action==='add-weather') return this.openWeather();
     if(action==='edit-weather') return this.openWeather(Number(data.index));
     if(action==='delete-weather') {if(this.draft.weather_fields.length>1)this.draft.weather_fields.splice(Number(data.index),1);this.render();return;}
@@ -268,14 +276,12 @@ class EinkDisplayPanel extends HTMLElement {
     if(action==='add-interval') return this.openInterval(data.group);
     if(action==='edit-interval' || action==='copy-interval') return this.openInterval(data.group,Number(data.index),action==='copy-interval');
     if(action==='delete-interval') {this.intervals(data.group).splice(Number(data.index),1);this.render();return;}
-    if(action==='add-rule') return this.openRule();
-    if(action==='edit-rule') return this.openRule(Number(data.index));
-    if(action==='delete-rule') {this.draft.calendar_rules.splice(Number(data.index),1);this.render();return;}
-    if(action==='move-rule') {const index=Number(data.index),target=index+Number(data.direction);if(target>=0&&target<this.draft.calendar_rules.length){const [rule]=this.draft.calendar_rules.splice(index,1);this.draft.calendar_rules.splice(target,0,rule);this.render();}return;}
+    if(action==='move-interval'){const rows=this.intervals(data.group),index=Number(data.index),target=index+Number(data.direction);if(target>=0&&target<rows.length){const [item]=rows.splice(index,1);rows.splice(target,0,item);}this.render();return;}
+    if(action==='sort-intervals'){this.intervals(data.group).sort((a,b)=>Math.min(...a.days)-Math.min(...b.days)||a.start.localeCompare(b.start)||a.end.localeCompare(b.end));this.render();return;}
     if(action==='commit-editor') return this.commitEditor();
     if(action==='cancel-editor') return this.shadowRoot.querySelector('#editor').close();
     if(action==='reload') return this.load();
-    if(['save','refresh','firmware','weather-preview','resume'].includes(action)) return this.action(action);
+    if(['save','refresh','firmware','weather-preview','train-preview','resume'].includes(action)) return this.action(action);
   }
   async action(name) {
     if(this.busy || !this.selected) return;
@@ -290,15 +296,16 @@ class EinkDisplayPanel extends HTMLElement {
         this.selected.settings=clone(result.settings || settings);
         this.drafts.set(id,clone(this.selected.settings));
         this.message('Gespeichert. Das Display übernimmt die Änderung beim nächsten Statusabruf.');
-      } else if(name==='weather-preview') {
-        const result=await this.api('POST',`manage/${id}/weather_preview`,clone(this.draft));
-        const img=this.shadowRoot.getElementById('weather-preview');
-        if(img){img.src='data:image/png;base64,'+result.preview;img.hidden=false;this.shadowRoot.getElementById('weather-preview-message').textContent=(result.warnings||[]).join(' ')||'Vorschau des aktuellen Entwurfs. Nach Änderungen bitte erneut erzeugen.';}
+      } else if(name==='weather-preview'||name==='train-preview') {
+        const prefix=name==='weather-preview'?'weather':'train';
+        const result=await this.api('POST',`manage/${id}/${prefix}_preview`,clone(this.draft));
+        const img=this.shadowRoot.getElementById(prefix+'-preview');
+        if(img){img.src='data:image/png;base64,'+result.preview;img.hidden=false;this.shadowRoot.getElementById(prefix+'-preview-message').textContent=(result.warnings||[]).join(' ')||'Vorschau des aktuellen Entwurfs. Nach Änderungen bitte erneut erzeugen.';}
       } else if(name==='resume') {
         const result=await this.api('POST',`manage/${id}/resume`);this.lastPreview=result;this.paintPreview(result);this.message('Alternative Anzeige beendet.');
       } else if(name==='refresh') {
         const result=await this.api('POST',`manage/${id}/refresh`);this.lastPreview=result;this.paintPreview(result);
-        this.message('Anzeige aktualisiert.');
+        this.message(result.page==='off'?'Display aus – keine Aktualisierung.':'Anzeige aktualisiert.');
       } else if(name==='firmware') {
         const result=await this.api('GET',`manage/${id}/firmware`);
         const ssid=this.shadowRoot.querySelector('#wifi-ssid').value,password=this.shadowRoot.querySelector('#wifi-password').value;
@@ -310,7 +317,7 @@ class EinkDisplayPanel extends HTMLElement {
       }
       await this.preview();
     } catch(error) {this.message(error.message || error.body?.message || 'Aktion fehlgeschlagen.',true);}
-    finally {this.busy=false;controls.forEach(([node,disabled])=>node.disabled=disabled);this.dirty();}
+    finally {this.busy=false;controls.forEach(([node,disabled])=>node.disabled=disabled);this.dirty();if(this.lastPreview)this.paintPreview(this.lastPreview);}
   }
 }
 if(!customElements.get('eink-display-panel')) customElements.define('eink-display-panel',EinkDisplayPanel);

@@ -8,7 +8,7 @@ import pytest
 from homeassistant.core import SupportsResponse
 
 from custom_components.eink_display.const import DEFAULTS
-from custom_components.eink_display.schedule import plan_due, resolve, rule_active
+from custom_components.eink_display.schedule import exception_active, plan_due, resolve
 from custom_components.eink_display.settings import validate
 
 TZ = ZoneInfo("Europe/Berlin")
@@ -21,15 +21,7 @@ def slot(start="00:00", end="23:59", page="fahrplan", interval=300, days=None):
         end=end,
         page=page,
         interval=interval,
-    )
-
-
-def rule(name="Ferien", intervals=None):
-    return dict(
-        name=name,
-        calendars=["calendar.schulfreie_tage"],
-        match="",
-        intervals=intervals or [slot(page="wetter")],
+        alternative_page="wetter" if page == "fahrplan" else "fahrplan" if page == "wetter" else "",
     )
 
 
@@ -51,30 +43,30 @@ def test_legacy_intervals_migrate_without_changing_cadence():
     old = {
         key: value
         for key, value in DEFAULTS.items()
-        if key not in ("weekly_schedule", "calendar_rules", "schedule_enabled")
+        if key not in ("weekly_schedule", "exception_schedule", "schedule_enabled")
     }
-    old["page"] = "text"
+    old["page"] = "fahrplan"
     new = validate(old)
     assert len(new["weekly_schedule"]) == 5
     for hour, expected in [(5, 300), (6, 60), (8, 300), (12, 60), (16, 300)]:
         selected = resolve(datetime(2026, 12, 9, hour, 0, tzinfo=TZ), new, {})
-        assert (selected["page"], selected["interval"]) == ("text", expected)
+        assert (selected["page"], selected["interval"]) == ("fahrplan", expected)
 
 
 def test_day_specific_intervals_boundaries_and_fallback():
     settings = config(
         weekly_schedule=[
             slot("06:00", "08:00", interval=60, days=[2]),
-            slot("08:00", "17:00", page="kalender", days=[2]),
+            slot("08:00", "17:00", page="wetter", days=[2]),
         ],
-        page="text",
+        page="off",
     )
     for day, hour, page in [
-        (9, 5, "text"),
+        (9, 5, "off"),
         (9, 6, "fahrplan"),
-        (9, 8, "kalender"),
-        (9, 17, "text"),
-        (10, 6, "text"),
+        (9, 8, "wetter"),
+        (9, 17, "off"),
+        (10, 6, "off"),
     ]:
         assert resolve(datetime(2026, 12, day, hour, tzinfo=TZ), settings, {})["page"] == page
 
@@ -109,35 +101,36 @@ def test_disjoint_days_and_adjacent_intervals_are_valid():
     )
 
 
-def test_calendar_priority_text_filter_exclusive_end_and_day_scope():
+def test_single_calendar_exclusive_end_and_whole_day_scope():
     now = datetime(2026, 12, 9, 7, tzinfo=TZ)
-    vacation = {**rule(), "match": "FERIEN"}
-    holiday = rule("Feiertag", [slot(page="text")])
-    settings = config(calendar_rules=[vacation, holiday])
+    settings = config(
+        exception_calendar="calendar.schulfreie_tage", exception_schedule=[slot(page="wetter")]
+    )
     events = {
         "calendar.schulfreie_tage": [
             {"start": "2026-12-08", "end": "2026-12-10", "summary": "Winterferien"}
         ]
     }
     assert resolve(now, settings, events)["page"] == "wetter"
-    assert not rule_active(vacation, events, now + timedelta(days=1))
-    settings["calendar_rules"][0]["match"] = "Ostern"
-    assert resolve(now, settings, events)["source"] == "Feiertag"
-    # A timed event also marks this local date as an exception day, before it starts.
+    assert not exception_active(settings["exception_calendar"], events, now + timedelta(days=1))
+    assert resolve(now + timedelta(days=1), settings, events)["page"] == "fahrplan"
     timed = {
         "calendar.schulfreie_tage": [
             {"start": "2026-12-09T14:00:00+01:00", "end": "2026-12-09T15:00:00+01:00"}
         ]
     }
-    assert rule_active(holiday, timed, now)
+    assert exception_active(settings["exception_calendar"], timed, now)
 
 
 def test_calendar_gaps_return_to_weekly_plan():
-    settings = config(calendar_rules=[rule(intervals=[slot("12:00", "16:00", page="kalender")])])
+    settings = config(
+        exception_calendar="calendar.schulfreie_tage",
+        exception_schedule=[slot("12:00", "16:00", page="wetter")],
+    )
     now = datetime(2026, 12, 9, 7, tzinfo=TZ)
     events = {"calendar.schulfreie_tage": [{"start": "2026-12-09", "end": "2026-12-10"}]}
     assert resolve(now, settings, events)["source"] == "Wochenplan"
-    assert resolve(now.replace(hour=13), settings, events)["page"] == "kalender"
+    assert resolve(now.replace(hour=13), settings, events)["page"] == "wetter"
 
 
 def test_plan_rechecks_at_boundaries_midnight_and_dst():
@@ -164,12 +157,14 @@ async def test_calendar_changes_preempt_long_image_interval_and_failures_warn(ru
         "calendar", "get_events", events, supports_response=SupportsResponse.ONLY
     )
     runtime.settings = config(
-        weekly_schedule=[slot(page="text", interval=3600)], calendar_rules=[rule()]
+        weekly_schedule=[slot(page="fahrplan", interval=3600)],
+        exception_calendar="calendar.schulfreie_tage",
+        exception_schedule=[slot(page="wetter")],
     )
     now = datetime(2026, 12, 9, 7, 0, tzinfo=TZ)
     with patch("custom_components.eink_display.runtime.dt_util.utcnow", return_value=now):
         await runtime.ensure()
-        assert runtime.page == "text"
+        assert runtime.page == "fahrplan"
         await runtime.ensure()
         assert len(calls) == 1
     appointments.append({"start": "2026-12-09", "end": "2026-12-10", "summary": "Ferien"})
@@ -179,7 +174,7 @@ async def test_calendar_changes_preempt_long_image_interval_and_failures_warn(ru
     ):
         await runtime.ensure()
         assert runtime.page == "wetter"
-        assert runtime.summary()["schedule"]["source"] == "Ferien"
+        assert runtime.summary()["schedule"]["source"] == "Feiertage / Ferien"
     with patch.object(runtime, "service", side_effect=RuntimeError("offline")):
         events, warnings = await runtime.calendar_schedule(now + timedelta(minutes=10))
         assert events["calendar.schulfreie_tage"]  # last known today, not silently discarded
@@ -196,9 +191,9 @@ async def test_manual_selection_pauses_plan_and_can_resume(runtime):
         "config_entries",
         SimpleNamespace(async_update_entry=lambda entry, options: updates.append(options)),
     ):
-        await runtime.set_page("text")
+        await runtime.set_page("wetter")
         assert updates[-1]["schedule_enabled"] is False
-        assert updates[-1]["page"] == "text"
+        assert updates[-1]["page"] == "wetter"
         runtime.settings = updates[-1]
         await runtime.set_page("plan")
         assert updates[-1]["schedule_enabled"] is True
@@ -214,7 +209,8 @@ def test_unrelated_day_or_inactive_calendar_does_not_add_refresh():
     now = datetime(2026, 12, 9, 5, 29, tzinfo=TZ)
     settings = config(
         weekly_schedule=[slot("05:30", "08:00", days=[0])],
-        calendar_rules=[rule(intervals=[slot("05:30", "08:00")])],
+        exception_calendar="calendar.schulfreie_tage",
+        exception_schedule=[slot("05:30", "08:00")],
         slow_interval=7200,
     )
     # Wednesday: Monday and an inactive holiday must not insert a 05:30 refresh.

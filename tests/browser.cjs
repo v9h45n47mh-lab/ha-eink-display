@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve('custom_components/eink_display/frontend');
-const config={"weather_title": "Wetter zuhause", "weather_layout": "hero", "weather_forecast_days": 3, "weather_show_condition": true, "weather_fields": [{"metric": "temperature", "entity": "", "label": "Temperatur", "decimals": 1}, {"metric": "humidity", "entity": "", "label": "Luftfeuchte", "decimals": 0}, {"metric": "wind_speed", "entity": "", "label": "Wind", "decimals": 1}], "alternative_pages": ["wetter", "kalender", "text"], "alternative_duration": 300,base_url:'http://ha.test:8123',page:'fahrplan',train_entity:'sensor.vrn_schulbahn',weather_entity:'weather.house',calendar_entities:['calendar.house'],text:'Willkommen zuhause!',text_title:'Notizen',fast_windows:'',fast_interval:60,slow_interval:300,rotation_interval:300,font_size:28,schedule_enabled:true,weekly_schedule:[{days:[0,1,2,3,4,5,6],start:'00:00',end:'23:59',page:'fahrplan',interval:300}],calendar_rules:[]};
+const config=JSON.parse(require('node:fs').readFileSync('tests/fixtures/settings.json','utf8'));
 (async()=>{
 const preview=await fs.readFile('docs/previews/fahrplan.png','base64');
 const weatherPreview=await fs.readFile('docs/previews/wetterstation.png','base64');
@@ -10,11 +10,11 @@ const html=`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="vie
 import '/panel.js';
 const settings=${JSON.stringify(config)};
 const display={id:'testdisplay',name:'Wohnzimmer',settings};
-document.querySelector('eink-display-panel').hass={config:{time_zone:'Europe/Berlin'},states:{'sensor.station_temperature':{state:'7.4',attributes:{friendly_name:'Außentemperatur',unit_of_measurement:'°C'}},'sensor.vrn_schulbahn':{attributes:{friendly_name:'Schulbahn'}},'weather.house':{attributes:{friendly_name:'Wetter zuhause'}},'calendar.house':{attributes:{friendly_name:'Familie'}},'calendar.schulfreie_tage':{attributes:{friendly_name:'Schulfreie Tage'}}},callApi:async(method,url,data)=>{
+document.querySelector('eink-display-panel').hass={config:{time_zone:'Europe/Berlin'},states:{'sensor.eink_battery':{state:'89',attributes:{friendly_name:'Display Akku',unit_of_measurement:'%'}},'sensor.station_temperature':{state:'7.4',attributes:{friendly_name:'Außentemperatur',unit_of_measurement:'°C'}},'sensor.vrn_schulbahn':{attributes:{friendly_name:'Schulbahn'}},'weather.house':{attributes:{friendly_name:'Wetter zuhause'}},'calendar.house':{attributes:{friendly_name:'Familie'}},'calendar.schulfreie_tage':{attributes:{friendly_name:'Schulfreie Tage'}}},callApi:async(method,url,data)=>{
  if(url.endsWith('displays'))return {displays:[display]};
- if(url.endsWith('weather_preview'))return {preview:'${weatherPreview}',warnings:[]};
+ if(url.endsWith('weather_preview'))return {preview:'${weatherPreview}',battery:89,battery_source:'Display',warnings:[]};
  if(url.endsWith('settings')){window.saved=data;return {saved:true,settings:data};}
- return {page:'fahrplan',revision:'test',preview:'${preview}',last_render:'2026-12-09T18:28:00Z',last_ack:'2026-12-09T18:28:10Z',last_seen:'2026-12-09T18:28:15Z',schedule:{source:'Wochenplan'},warnings:[]};
+ return {page:'fahrplan',revision:'test',preview:'${preview}',last_render:'2026-12-09T18:28:00Z',last_ack:'2026-12-09T18:28:10Z',last_seen:'2026-12-09T18:28:15Z',schedule:{source:'Wochenplan'},battery:89,battery_source:'Display',warnings:[]};
 }};
 </script></body></html>`;
 const server=http.createServer(async(req,res)=>{try{
@@ -40,14 +40,21 @@ try{
   await page.getByRole('button',{name:'Intervall bearbeiten',exact:true}).first().click();
   await page.getByLabel('Von',{exact:true}).fill('06:00');
   await page.locator('#interval-end').fill('08:00');
-  await page.locator('#interval-page').selectOption('wetter');
+  await page.locator('#interval-page').selectOption('fahrplan');
+  await page.locator('#interval-alternative').selectOption('wetter');
   await page.locator('#interval-frequency').fill('1');
   await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/editor-${width}-${dark?'dark':'light'}.png`,fullPage:true});
   await page.getByRole('button',{name:'Übernehmen',exact:true}).click();
-  await page.getByRole('button',{name:'Kalenderregel',exact:true}).click();
-  await page.getByLabel('Name',{exact:true}).fill('Ferien');
-  await page.getByRole('checkbox',{name:/Schulfreie Tage/}).check();
+  await page.locator('#exception_calendar').selectOption('calendar.schulfreie_tage');
+  await page.locator('[data-action="add-interval"][data-group="exception"]').click();
+  await page.locator('#interval-page').selectOption('off');
+  assert.ok(!(await page.locator('#interval-options').isVisible()));
   await page.getByRole('button',{name:'Übernehmen',exact:true}).click();
+  await page.locator('[data-action="add-interval"][data-group="weekly"]').click();
+  await page.locator('#interval-start').fill('12:00');await page.locator('#interval-end').fill('16:00');
+  await page.getByRole('button',{name:'Übernehmen',exact:true}).click();
+  await page.locator('[data-action="move-interval"][data-group="weekly"][data-index="1"][data-direction="-1"]').click();
+  await page.locator('[data-action="sort-intervals"][data-group="weekly"]').click();
   await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/schedule-${width}-${dark?'dark':'light'}.png`,fullPage:true});
   await page.getByRole('button',{name:'Wetter',exact:true}).click();
   await page.locator('#weather_title').fill('Wetterstation Garten');
@@ -60,22 +67,22 @@ try{
   await page.getByRole('button',{name:'Vorschau erzeugen',exact:true}).click();
   await page.getByAltText('Wetterentwurf').waitFor({state:'visible'});
   await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/weather-${width}-${dark?'dark':'light'}.png`,fullPage:true});
-  await page.getByRole('button',{name:'Zeitplan',exact:true}).click();
-  await page.locator('[data-action="edit-interval"][data-group="0"]').click();
-  await page.locator('#interval-page').selectOption('off');
-  assert.ok(await page.locator('#interval-frequency').isDisabled());
-  await page.getByRole('button',{name:'Übernehmen',exact:true}).click();
+  await page.getByRole('button',{name:'Fahrplan',exact:true}).click();
+  await page.locator('#train_title').fill('Schulweg');await page.locator('#train_max_connections').fill('2');
+  await page.getByRole('button',{name:'Vorschau erzeugen',exact:true}).click();
+  await page.getByAltText('Fahrplanentwurf').waitFor({state:'visible'});
+  await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/train-${width}-${dark?'dark':'light'}.png`,fullPage:true});
   await page.getByRole('button',{name:'Einstellungen',exact:true}).click();
-  await page.locator('#text').fill('Test aus Chromium');
+  await page.locator('#battery_entity').selectOption('sensor.eink_battery');
   await page.getByRole('button',{name:'Display einmalig verbinden',exact:true}).click();
   await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/settings-${width}-${dark?'dark':'light'}.png`,fullPage:true});
   await page.getByRole('button',{name:'Änderungen speichern',exact:true}).click();
   await page.getByRole('button',{name:'Gespeichert',exact:true}).waitFor();
   const saved=await page.evaluate(()=>window.saved);
-  assert.equal(saved.weekly_schedule[0].interval,60);assert.equal(saved.weekly_schedule[0].page,'wetter');
-  assert.equal(saved.calendar_rules[0].calendars[0],'calendar.schulfreie_tage');assert.equal(saved.text,'Test aus Chromium');
-  assert.equal(saved.weather_fields[0].entity,'sensor.station_temperature');assert.equal(saved.weather_layout,'grid');assert.equal(saved.calendar_rules[0].intervals[0].page,'off');assert.deepEqual(errors,[]);await page.close();
+  assert.equal(saved.weekly_schedule[0].interval,60);assert.equal(saved.weekly_schedule[0].page,'fahrplan');assert.equal(saved.weekly_schedule[0].alternative_page,'wetter');
+  assert.equal(saved.exception_calendar,'calendar.schulfreie_tage');assert.equal(saved.train_title,'Schulweg');assert.equal(saved.train_max_connections,2);assert.equal(saved.battery_entity,'sensor.eink_battery');
+  assert.equal(saved.weather_fields[0].entity,'sensor.station_temperature');assert.equal(saved.weather_layout,'grid');assert.equal(saved.exception_schedule[0].page,'off');assert.deepEqual(errors,[]);await page.close();
  }
- console.log('Weather editor, station mapping, preview and off intervals; Chromium: 4 viewport/theme combinations, modules, dialogs, calendar rule, persistence and overflow checks passed.');
+ console.log('Train/weather editors, interval alternatives, sorting, one calendar, off and battery source; Chromium: 4 viewport/theme combinations, modules, dialogs, calendar rule, persistence and overflow checks passed.');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exit(1);});

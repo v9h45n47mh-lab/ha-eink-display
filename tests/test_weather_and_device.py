@@ -50,15 +50,14 @@ async def test_station_only_units_zero_and_unavailable(runtime, hass, now):
         {"label": "Außen", "value": "45,5", "unit": "°F"},
         {"label": "Regen heute", "value": "0,00", "unit": "mm"},
     ]
-    assert not snapshot["warnings"]
+    assert all(warning.startswith("Akku:") for warning in snapshot["warnings"])
     hass.states.async_set("weather.house", "sunny", {"temperature": 99})
     runtime.settings["weather_entity"] = "weather.house"
     hass.states.async_set("sensor.outside", "unavailable")
     snapshot = await runtime.snapshot(now, "wetter")
     assert snapshot["weather_fields"][0]["value"] == "–"  # Never silently change source.
-    assert "sensor.outside" in snapshot["warnings"][0]
+    assert any("sensor.outside" in warning for warning in snapshot["warnings"])
     assert snapshot["weather_fields"][1]["value"] == "0,00"
-    assert runtime.selected_page(now, "auto") in ("fahrplan", "wetter", "text")
 
 
 async def test_weather_mixed_forecast_cache_and_disabled(runtime, hass, now):
@@ -108,8 +107,8 @@ async def test_invalid_sensor_values_are_not_numbers(value, runtime, hass, now):
                 {"metric": "temperature", "entity": "switch.relay", "label": "X", "decimals": 0}
             ]
         },
-        {"alternative_pages": ["off"]},
-        {"alternative_pages": ["wetter", "wetter"]},
+        {"alternative_page": "off"},
+        {"alternative_page": []},
         {"alternative_duration": 0},
     ],
 )
@@ -160,8 +159,9 @@ async def test_off_interval_and_calendar_resume(runtime, now):
         "end": "16:00",
         "page": "off",
         "interval": 60,
+        "alternative_page": "",
     }
-    runtime.settings = validate({"page": "text", "weekly_schedule": [off]})
+    runtime.settings = validate({"page": "fahrplan", "weekly_schedule": [off]})
     with patch("custom_components.eink_display.runtime.dt_util.utcnow", return_value=now):
         await runtime.ensure()
     assert runtime.page == "off"
@@ -170,27 +170,24 @@ async def test_off_interval_and_calendar_resume(runtime, now):
         "custom_components.eink_display.runtime.dt_util.utcnow", return_value=now.replace(hour=16)
     ):
         await runtime.ensure()
-    assert runtime.page == "text"
-    runtime.settings["calendar_rules"] = [
-        {"name": "Ferien", "calendars": ["calendar.free"], "match": "", "intervals": [off]}
-    ]
+    assert runtime.page == "fahrplan"
+    runtime.settings["exception_calendar"] = "calendar.free"
+    runtime.settings["exception_schedule"] = [off]
     events = {"calendar.free": [{"start": "2026-12-09", "end": "2026-12-10"}]}
     from custom_components.eink_display.schedule import resolve
 
     assert resolve(now, runtime.settings, events)["page"] == "off"
-    assert resolve(now.replace(hour=16), runtime.settings, events)["page"] == "text"
+    assert resolve(now.replace(hour=16), runtime.settings, events)["page"] == "fahrplan"
 
 
 async def test_alternatives_return_without_changing_plan(runtime, now):
-    runtime.settings = validate(
-        {"alternative_pages": ["wetter", "text"], "alternative_duration": 60}
-    )
+    runtime.settings = validate({"alternative_duration": 60})
     original = deepcopy(runtime.settings)
     with patch("custom_components.eink_display.runtime.dt_util.utcnow", return_value=now):
         await runtime.alternative("next")
         assert runtime.page == "wetter"
-        await runtime.alternative("next")
-        assert runtime.page == "text"
+        await runtime.alternative("previous")
+        assert runtime.page == "fahrplan" and runtime.override is None
         await runtime.alternative("previous")
         assert runtime.page == "wetter"
     with patch(
@@ -211,8 +208,9 @@ async def test_plan_boundary_ends_alternative(runtime, now):
                     "days": list(range(7)),
                     "start": "00:00",
                     "end": "13:01",
-                    "page": "text",
+                    "page": "fahrplan",
                     "interval": 300,
+                    "alternative_page": "wetter",
                 }
             ],
         }
@@ -229,7 +227,7 @@ async def test_plan_boundary_ends_alternative(runtime, now):
 
 
 async def test_preview_isolated_and_telemetry_authorized(runtime, hass):
-    runtime.settings = validate({"page": "text", "schedule_enabled": False})
+    runtime.settings = validate({"page": "fahrplan", "schedule_enabled": False})
     await runtime.ensure()
     before = runtime.png, deepcopy(runtime.settings), runtime.revision
     hass.data[DOMAIN] = {"entries": {runtime.entry.entry_id: runtime}}
@@ -262,7 +260,9 @@ async def test_preview_isolated_and_telemetry_authorized(runtime, hass):
             ).status == 400
         assert (await client.post(url, json={"battery": 89}, headers=headers)).status == 200
         assert runtime.battery == 89
-        assert runtime.png == before[0]  # Telemetry alone does not force a new frame.
+        assert (
+            runtime.png != before[0]
+        )  # First valid telemetry replaces the unknown placeholder immediately.
         text = []
         original = Canvas.text
 
@@ -278,7 +278,7 @@ async def test_preview_isolated_and_telemetry_authorized(runtime, hass):
 async def test_malformed_forecast_keeps_station_and_rotation(runtime, hass, now):
     runtime.settings = station_settings()
     runtime.settings.update(
-        weather_entity="weather.house", weather_forecast_days=3, train_entity="", text=""
+        weather_entity="weather.house", weather_forecast_days=3, train_entity=""
     )
     hass.states.async_set("sensor.outside", "8", {"unit_of_measurement": "°C"})
     hass.states.async_set("weather.house", "sunny", {"temperature": 9})
@@ -295,4 +295,3 @@ async def test_malformed_forecast_keeps_station_and_rotation(runtime, hass, now)
     assert any("Tagesvorhersage" in warning for warning in snapshot["warnings"])
     assert render(snapshot, runtime.settings)
     runtime.settings["weather_entity"] = ""
-    assert runtime.selected_page(now, "auto") == "wetter"

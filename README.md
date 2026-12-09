@@ -1,25 +1,26 @@
 # E-Ink Display Manager
 
-Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan, Wetter, Kalender und freie Texte werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
+Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan und Wetter werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
 
-**Version 0.3.0 – Wetterseiten mit Stationssensoren, Display aus und neue Tastenfunktionen.** Lokale Oberfläche mit HA UI Kit 1.18.1. Geprüft mit Home Assistant 2026.12.1. Wettereditor und Zeitpläne funktionieren mit dem bisherigen Empfänger. **Für die Batterieanzeige und die neue Tastenbelegung die Empfänger-Konfiguration erneut herunterladen und in ESPHome installieren.** Die bestehenden Geräteschlüssel bleiben erhalten. Details: [Prüfprotokoll](docs/validation.md).
+**Version 0.4.0 – alternative Ansicht je Zeitintervall, sortierbarer Wochenplan, eigener Fahrplaneditor und wählbare Akkuquelle.** Lokale Oberfläche mit HA UI Kit 1.18.1. Geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware aus 0.3.0 bleibt unverändert und kann weiterverwendet werden. Details: [Prüfprotokoll](docs/validation.md).
 
 ![Fahrplan mit Beispieldaten](docs/previews/fahrplan.png)
 
-Weitere Vorschauen: [Wetter](docs/previews/wetter.png), [Wetterstation](docs/previews/wetterstation.png), [Kalender](docs/previews/kalender.png), [Text](docs/previews/text.png).
+Weitere Vorschauen: [Wetter](docs/previews/wetter.png), [Wetterstation](docs/previews/wetterstation.png).
 
 ## Bedienung
 
-Nach der Einrichtung erscheint **E-Ink Display Manager** in der Home-Assistant-Seitenleiste. Die **Übersicht** zeigt Vorschau, aktiven Inhalt und aktive Zeitregel. Im Reiter **Zeitplan** legst du Intervalle fest. Unter **Wetter** gestaltest du eine eigene Wetterseite; hinter dem **Zahnrad** liegen Datenquellen, Darstellung und „Display einmalig verbinden“. Die Oberfläche verwendet das lokal mitgelieferte HA UI Kit 1.18.1. Pro Display stehen folgende Inhalte bereit:
+Nach der Einrichtung erscheint **E-Ink Display Manager** in der Home-Assistant-Seitenleiste. Die **Übersicht** zeigt Vorschau, aktiven Inhalt und aktive Zeitregel. Im Reiter **Zeitplan** legst du Intervalle fest. Unter **Fahrplan** und **Wetter** gestaltest du die beiden Seiten; hinter dem **Zahnrad** liegen Akkuquelle, Tasten-Rückkehrzeit und „Display einmalig verbinden“. Die Oberfläche verwendet das lokal mitgelieferte HA UI Kit 1.18.1. Pro Display stehen folgende Inhalte bereit:
 
 - **Fahrplan:** die vorhandene VRN-Schulbahn-Entität. Linie, Abfahrt, Ankunft, Gleise, Verspätung und Ausfall; Bahnhöfe in normaler Schrift, Linie und Abfahrt fett.
 - **Wetter:** bis zu sechs frei zugeordnete `sensor.*`-Messwerte deiner Wetterstation oder Werte einer `weather.*`-Entität; optionale Tagesvorhersagen.
-- **Kalender:** bis zu zehn `calendar.*`-Entitäten; gemeinsame Agenda der nächsten sieben Tage, einschließlich ganztägiger Termine.
-- **Text:** einen Titel und einen frei bearbeitbaren Text.
-- **Seitenwechsel:** automatischer Wechsel zwischen den konfigurierten Inhalten.
 - **Display aus:** vollständig weißes Panel, ohne Titel, Uhrzeit oder Batteriestand. Das Gerät bleibt online und wechselt automatisch zum nächsten geplanten Inhalt zurück.
 
 Weitere Einstellungen: Schriftgröße, Zeitfenster und Aktualisierungsintervalle. Die Bildvorschau nutzt die volle Displaybreite. Schriften liegen lokal bei; die Ausgabe ist ein natives 1-Bit-PNG ohne Dithering und ohne nachträgliche Vergrößerung. Das verbessert die Kontrolle über Schrift und Ränder, erhöht aber nicht die physische Auflösung des Panels.
+
+## Fahrplan konfigurieren
+
+Im Reiter **Fahrplan** die VRN-Schulbahn-Entität auswählen. Seitentitel, Schriftgröße, maximal eine bis drei Verbindungen, Gleise und Verspätungsgründe lassen sich einstellen. Die Entwurfsvorschau verwendet aktuelle HA-Daten, ohne die gespeicherte Anzeige zu verändern. Die beobachteten Verbindungen und die VRN-Datenabrufe werden weiterhin in der VRN-Schulbahn-Integration eingerichtet.
 
 ## Wetterseite konfigurieren
 
@@ -28,7 +29,7 @@ Weitere Einstellungen: Schriftgröße, Zeitfenster und Aktualisierungsintervalle
 3. Unter **Messwerte und Reihenfolge** mit dem Stift Messgröße, Beschriftung, Sensor und 0–2 Nachkommastellen einstellen. Der Eintrag **Aus Wetter-Entität** verwendet das entsprechende aktuelle Attribut des Wetteranbieters.
 4. Bis zu sechs Felder hinzufügen, entfernen und mit den Pfeilen anordnen. Möglich sind Temperatur, gefühlte Temperatur, Luftfeuchte, Wind, Böen, Windrichtung, Luftdruck, Regen, UV-Index, Helligkeit und eigene numerische Messwerte. Für Regen, Helligkeit und eigene Werte muss ein Sensor gewählt werden. Mehrere Felder derselben Messgröße sind möglich, z. B. Temperatur im Garten und auf der Terrasse.
 5. **Vorschau erzeugen** prüft den Entwurf mit aktuellen HA-Daten. Das verändert weder die gespeicherten Einstellungen noch die gerade angezeigte Karte. Nach Änderungen die Vorschau erneut erzeugen.
-6. **Änderungen speichern**, danach im Zeitplan **Wetter** wählen oder Wetter unter den alternativen Karten aktivieren.
+6. **Änderungen speichern**, danach im Zeitplan **Wetter** wählen oder als **alternative Ansicht** im gewünschten Zeitintervall einstellen.
 
 Messwerte behalten die Einheit ihres Sensors; es wird nichts automatisch umgerechnet. Wähle zum Beispiel für „Regen heute“ den tatsächlichen Tagesregensensor deiner Station. Sensoren müssen bereits in Home Assistant vorhanden sein. Ein ausgefallener oder nichtnumerischer Sensor erscheint als **–**, mit Hinweis im Manager. Es wird nicht unbemerkt auf einen anderen Anbieter gewechselt. Vorhersagen stammen immer von der optionalen Wetter-Entität, nicht aus den Stationsmesswerten. Vorhersage und aktuelle Werte können deshalb unterschiedliche Quellen oder Einheiten haben.
 
@@ -56,7 +57,7 @@ Das E1001 braucht weiterhin eine Gerätefirmware, die WLAN und das Panel ansteue
 5. Einmal installieren. Beim Umstieg von einer bisherigen Firmware am einfachsten **per USB**. Für eine drahtlose Erstinstallation muss das OTA-Passwort noch zu der derzeit auf dem Display installierten Firmware passen; danach gilt das Passwort aus der neuen Datei.
 6. Im Manager prüfen, ob **Display zuletzt verbunden** und anschließend **Bild vom Gerät bestätigt** erscheinen.
 
-Inhalte, Schriftgröße, Seiten und Zeitplan werden anschließend ausschließlich in Home Assistant geändert. Bei Änderungen der HA-Serveradresse, des Geräteschlüssels oder neuen Gerätefunktionen muss die Empfängerkonfiguration angepasst werden. Für 0.3.0 ist ein Firmwareupdate nötig, wenn die neue Tastenbelegung und Batterieanzeige genutzt werden sollen.
+Inhalte, Schriftgröße, Seiten und Zeitplan werden anschließend ausschließlich in Home Assistant geändert. Bei Änderungen der HA-Serveradresse, des Geräteschlüssels oder neuen Gerätefunktionen muss die Empfängerkonfiguration angepasst werden. Die Empfängerfirmware ab 0.3.0 meldet den Akkustand und verwendet die unten beschriebene Tastenbelegung. Für 0.4.0 ist kein weiteres Firmwareupdate nötig. Mit älterer Firmware kann für die Akkuanzeige ein vorhandener HA-Sensor gewählt werden; für die neue Tastenbelegung ist weiterhin ein Firmwareupdate nötig.
 
 Die YAML-Datei enthält einen nur für dieses Display gültigen Zugriffsschlüssel, eine ESPHome-API-Verschlüsselung und ein OTA-Passwort. Nicht öffentlich hochladen. Für die HA-Bilder ist kein weitreichendes Home-Assistant-Zugriffstoken erforderlich. Die Geräteendpunkte akzeptieren ausschließlich den passenden `X-Eink-Key`-Header.
 
@@ -68,21 +69,21 @@ Im Reiter **Zeitplan** ein Intervall bearbeiten oder hinzufügen:
 
 - Einen oder mehrere Wochentage auswählen.
 - Beginn und Ende setzen; Beginn inklusive, Ende exklusive. **23:59 steht für Tagesende**, einschließlich der letzten Minute. Für die Nacht zwei Intervalle über die jeweiligen Tage verteilen.
-- Fahrplan, Wetter, Kalender, Text, Seitenwechsel oder **Display aus** auswählen.
-- Aktualisierung in Minuten angeben (1 bis 1440). Bei **Display aus** ist das Feld deaktiviert: das Panel wird einmal geleert und anschließend bis zum nächsten Inhalt nicht erneut beschrieben.
+- **Fahrplan**, **Wetter** oder **Display aus** als Hauptansicht auswählen.
+- Optional **Fahrplan** oder **Wetter** als **alternative Ansicht über Tasten** wählen; sie gilt genau für dieses Intervall. Ohne Auswahl haben die weißen Tasten in diesem Intervall keine Funktion.
+- Aktualisierung in Minuten angeben (1 bis 1440). Bei **Display aus** werden Aktualisierung und alternative Ansicht ausgeblendet: das Panel wird einmal geleert und anschließend bis zum nächsten aktiven Inhalt nicht erneut beschrieben. Auch die grüne Taste und neue Akkudaten erzeugen dann kein neues Bild.
+- Die Pfeile verschieben Intervalle; **Nach Zeit sortieren** ordnet nach erstem Wochentag, Beginn und Ende. Diese Sortierung ändert die Listenansicht, nicht die Ausführungszeit.
 - „Übernehmen“ schließt den Editor; **Änderungen speichern** überträgt den gesamten Entwurf an HA. Reiterwechsel und automatische Vorschauen bewahren ungespeicherte Eingaben.
 
 Intervalle desselben Plans dürfen sich an den gewählten Tagen nicht überschneiden. Bei Lücken gelten der unter „Außerhalb der Intervalle / manuelle Anzeige“ gewählte Standardinhalt und dessen Intervall. Bei deaktiviertem Wochenplan gilt diese Anzeige durchgehend.
 
 ### Feiertage und Ferien
 
-Unter **Zeitplan → Feiertage und Ferien → + Kalenderregel** einen Namen und mindestens einen Kalender auswählen, beispielsweise `calendar.schulfreie_tage`. Ein optionaler Suchtext im Termintitel erlaubt getrennte Regeln für Ferien und Feiertage im selben Kalender. Ohne Suchtext zählen alle Termine.
+Unter **Zeitplan → Feiertage und Ferien** genau einen gemeinsamen Kalender auswählen, beispielsweise `calendar.schulfreie_tage`. Ein Termin, der den lokalen Kalendertag berührt, aktiviert die dort hinterlegten Intervalle für diesen ganzen Tag. Mehrtägige und ganztägige Termine werden mit exklusivem Enddatum ausgewertet.
 
-Jede Regel erhält eigene Wochentage, Zeitintervalle, Inhalte und Aktualisierungszeiten. Ein Termin, der den lokalen Kalendertag berührt, aktiviert die Regel für diesen ganzen Tag. Mehrtägige und ganztägige Termine werden mit exklusivem Enddatum ausgewertet. Auch überlappende Termine werden berücksichtigt.
+Die Ausnahmeintervalle haben dieselben Optionen wie der Wochenplan: Wochentage, Beginn/Ende, Hauptansicht, alternative Ansicht über Tasten und Aktualisierung. **Priorität:** passendes Feiertags-/Ferienintervall → Wochenplan → Standardanzeige. Außerhalb der Ausnahmeintervalle gilt der Wochenplan. Es gibt keine Kalenderansicht auf dem Display.
 
-**Priorität:** erste passende Kalenderregel von oben → Wochenplan → Standardanzeige. Die Pfeile verschieben die Priorität der Kalenderregeln. Außerhalb der Intervalle einer Kalenderregel wird die nächste passende Regel bzw. der Wochenplan geprüft.
-
-Die Ausnahme-Kalender werden alle fünf Minuten und bei einem manuellen Aktualisieren neu gelesen. Bei einem Fehler bleiben bereits bekannte Termine des heutigen Tages erhalten; ohne solche Daten gilt der Wochenplan. Die Oberfläche zeigt den Fehler. Termine des Vortags werden nicht auf den nächsten Tag übertragen.
+Der gemeinsame Kalender wird alle fünf Minuten gelesen, bei manueller Aktualisierung einer aktiven Anzeige auch früher. Bei einem Fehler bleiben bereits bekannte Termine des heutigen Tages erhalten; ohne solche Daten gilt der Wochenplan. Termine des Vortags werden nicht auf den nächsten Tag übertragen. Auch bei „Display aus“ bleiben diese Zeitplanprüfung und die Statusverbindung aktiv, damit die nächste Anzeige automatisch starten kann; ein neues Displaybild wird dabei nicht erzeugt.
 
 Alle Zeiten gelten in der Zeitzone von Home Assistant. An Intervallgrenzen und um Mitternacht wird neu ausgewertet, auch wenn ein langes Aktualisierungsintervall eingestellt ist.
 Das Display fragt alle 15 Sekunden eine kleine Statusantwort ab. Nur wenn eine neue Bildrevision vorliegt, lädt es das PNG und führt eine Displayaktualisierung aus. Ein Seitenwechsel oder manuelles Aktualisieren wird deshalb normalerweise innerhalb von ungefähr 15 Sekunden plus Übertragungs- und Panelzeit übernommen.
@@ -91,32 +92,31 @@ Die Bildintervalle ändern **nicht** die Aktualisierungsintervalle der Quelldate
 
 - **VRN:** verwendet `display_trips` und `last_success` der vorhandenen VRN-Schulbahn-Integration. Die bestehende Schultag-/Fahrzeitenlogik und deren VRN-Abfragen bleiben maßgeblich. Der Manager startet keine zusätzlichen VRN-Abfragen. Nur Fahrten im nächsten Zwei-Stunden-Fenster und vor ihrem `visible_until` erscheinen.
 - **Wetter:** aktuelle Messwerte aus den ausgewählten HA-Sensoren bzw. der Wetter-Entität; tägliche Vorhersage über `weather.get_forecasts`, maximal alle 30 Minuten. Ohne unterstützte Tagesvorhersage werden weiterhin die aktuellen Werte angezeigt.
-- **Kalender:** `calendar.get_events`, maximal alle fünf Minuten pro aktivierter Kalenderseite. Bei „Bild jetzt aktualisieren“ wird der Cache neu geladen.
-- **Text:** wird in den Einstellungen gespeichert; es werden keine Templates oder Skripte ausgeführt.
+- **Feiertage/Ferien:** `calendar.get_events` prüft den gemeinsamen Kalender für die Zeitplanausnahmen; Termine werden nicht als eigene Seite angezeigt.
 
 Die Uhrzeit **Stand** bezeichnet die Bilderzeugung, **VRN-Abruf** den letzten erfolgreichen VRN-Datenabruf. **Bild vom Gerät bestätigt** bestätigt, dass die Empfängerfirmware das Bild geladen und den Zeichenbefehl ausgeführt hat. Es ist keine optische Überprüfung des Panels.
 
 ## Tasten und Automationen
 
-- Rechte grüne Taste (GPIO3): aktuelle Anzeige aus den HA-Daten neu erzeugen.
-- Mittlere weiße Taste (GPIO4): nächste alternative Karte.
-- Linke weiße Taste (GPIO5): vorherige alternative Karte.
-- Unter **Zahnrad → Alternative Karten und Tasten** die gewünschten Inhalte auswählen. Die Reihenfolge entspricht der Auswahl im Formular: Fahrplan, Wetter, Kalender, Text. Die Inhalte werden im Wetterreiter bzw. unter „Inhalte und Datenquellen“ konfiguriert. Keine beliebigen Lovelace-Karten.
-- Alternative Karten sind vorübergehend: Rückkehr nach konfigurierbaren 60–3600 Sekunden, standardmäßig fünf Minuten; beim Wechsel der Zeitplanregel schon früher. In der Übersicht kann **Alternative Karte beenden** gewählt werden. Der gespeicherte Wochenplan bleibt aktiv. Bei einer leeren Kartenauswahl bewirken die weißen Tasten nichts.
-- Unten rechts erscheint nur der gemeldete Akkustand, z. B. **89 %**. Die neue Empfängerfirmware überträgt ihn jede Minute; angezeigt wird er mit dem nächsten erzeugten Bild. Ohne empfangenen Wert bleibt die Ecke leer. Im Modus „Display aus“ bleibt auch diese Ecke leer.
-- Der Akkustand ist eine Schätzung aus der Batteriespannung anhand der [Seeed-Kennlinie](https://wiki.seeedstudio.com/reterminal_e10xx_with_esphome_advanced/), kein Ladungszähler. Laden und Last beeinflussen die Schätzung.
+- Rechte grüne Taste (GPIO3): aktuelle Anzeige aus den HA-Daten neu erzeugen; bei **Display aus** ohne Wirkung.
+- Mittlere und linke weiße Taste (GPIO4/GPIO5): zwischen Hauptansicht und der im **aktuellen Zeitintervall** ausgewählten alternativen Ansicht wechseln. Kein automatischer Seitenwechsel. Bei **Display aus** oder ohne alternative Ansicht ohne Wirkung.
+- Die Auswahl gilt auch für Feiertags-/Ferienintervalle. Für Zeitplanlücken oder manuelle Anzeige wird sie unter **Außerhalb der Intervalle / manuelle Anzeige** eingestellt.
+- Automatische Rückkehr zur Hauptansicht nach konfigurierbaren 60–3600 Sekunden, standardmäßig fünf Minuten; beim Wechsel der Zeitplanregel schon früher. Die Dauer steht unter **Zahnrad → Tasten**. In der Übersicht kann **Alternative Karte beenden** gewählt werden. Der gespeicherte Wochenplan bleibt aktiv.
+- Unten rechts erscheint nur der Akkustand, z. B. **89 %**. Unter **Zahnrad → Akkuanzeige** kann ein vorhandener HA-Sensor mit `%`, `V` oder `mV` gewählt werden. Ohne ausgewählten Sensor wird die Telemetrie der Empfängerfirmware ab 0.3.0 verwendet.
+- Der erste gültige Akkustand wird auf einer aktiven Seite sofort übernommen; spätere Werte folgen dem normalen Bildintervall. Ohne gültigen Wert erscheint **– %** und der Manager nennt den Grund. Ein explizit ausgewählter, ausgefallener Sensor wird nicht stillschweigend durch Telemetrie ersetzt. Bei **Display aus** bleibt auch die Ecke leer.
+- Bei einer Spannungsquelle bzw. der Empfängertelemetrie ist der Akkustand eine Schätzung aus der Batteriespannung anhand der [Seeed-Kennlinie](https://wiki.seeedstudio.com/reterminal_e10xx_with_esphome_advanced/), kein Ladungszähler. Laden und Last beeinflussen die Schätzung.
 - Keine Pieptöne und kein Deep Sleep. Für regelmäßige minütliche Aktualisierung wird USB-Strom empfohlen. „Display aus“ bedeutet leere Anzeige, nicht vollständiges Abschalten des Geräts. Bei WLAN-/HA-Ausfall kann ein geplanter Wechsel erst nach Wiederherstellung übertragen werden.
 
-Die vorherige Empfängerfirmware zeichnet die neuen Wetter- und Aus-Seiten bereits korrekt, meldet jedoch keinen Akkuprozentwert und behält ihre alte physische Tastenbelegung (grün: nächste Karte, Mitte: Aktualisieren). Nach Installation der neuen YAML gilt die oben beschriebene Belegung.
+Die Empfängerfirmware vor 0.3.0 zeichnet Wetter- und Aus-Seiten bereits korrekt, meldet jedoch keinen Akkuprozentwert und behält ihre alte physische Tastenbelegung (grün: nächste Karte, Mitte: Aktualisieren). Nach Installation der neuen YAML gilt die oben beschriebene Belegung.
 
-Jedes Display erhält eine `image.*`-Vorschau, eine `select.*`-Entität für die Seite, einen `button.*` zum Aktualisieren und zwei Zeitstempel-Sensoren. Die Entitätsnamen erzeugt Home Assistant aus dem Displaynamen. Eine Automation kann z. B. morgens über `select.select_option` die Option `Fahrplan` und später `Kalender` auswählen. Eine solche Auswahl pausiert den Wochenplan; mit der Option **Zeitplan** oder dem Schalter im Manager wird er wieder aktiviert.
+Jedes Display erhält eine `image.*`-Vorschau, eine `select.*`-Entität für die Seite, einen `button.*` zum Aktualisieren und zwei Zeitstempel-Sensoren. Die Entitätsnamen erzeugt Home Assistant aus dem Displaynamen. Eine Automation kann z. B. morgens über `select.select_option` die Option `Fahrplan` und später `Wetter` oder `Display aus` auswählen. Eine solche Auswahl pausiert den Wochenplan; mit der Option **Zeitplan** oder dem Schalter im Manager wird er wieder aktiviert.
 
 ## Verhalten bei Problemen
 
 - Ist HA oder WLAN nicht erreichbar, bleibt das zuletzt gezeichnete E-Ink-Bild stehen; nach Rückkehr der Verbindung wird erneut abgefragt.
 - Fehlgeschlagene Downloads werden erneut versucht. Ein nicht heruntergeladenes Bild wird nicht bestätigt.
 - Sind Datenquellen nicht verfügbar, zeigt die betreffende Seite einen Hinweis. Andere Seiten sind weiter nutzbar.
-- Lange Texte, Stationsnamen oder Terminlisten werden innerhalb der festen Displayfläche gekürzt. Drei Fahrten passen bei Standardschrift meist auf die Fahrplanseite; bei großer Schrift entsprechend weniger.
+- Lange Beschriftungen oder Stationsnamen werden innerhalb der festen Displayfläche gekürzt. Drei Fahrten passen bei Standardschrift meist auf die Fahrplanseite; bei großer Schrift entsprechend weniger.
 - Kalenderfehler werden zusätzlich in der Manager-Oberfläche angezeigt.
 - Ein Helligkeitsregler ist nicht vorhanden: Das E1001 hat keine Hintergrundbeleuchtung.
 
@@ -134,13 +134,17 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Tests prüfen native Schwarzweißausgabe, volle Breite, Sichtbarkeitsfenster, Zeitgrenzen und Zeitumstellung, API-Zugriffsschutz, Revisionsabgleich, Bestätigungen, Caching, Kalenderaggregation und Datenquellenausfälle. Beispieldaten und Bilder entstehen mit `python scripts/render_examples.py`. `scripts/check_firmware.py` erzeugt eine Testkonfiguration ohne reale Zugangsdaten für `esphome config` und `esphome compile`.
+Tests prüfen native Schwarzweißausgabe, volle Breite, Sichtbarkeitsfenster, Zeitgrenzen und Zeitumstellung, API-Zugriffsschutz, Revisionsabgleich, Bestätigungen, Caching, Zeitplanausnahmen, Tastenansichten und Datenquellenausfälle. Beispieldaten und Bilder entstehen mit `python scripts/render_examples.py`. `scripts/check_firmware.py` erzeugt eine Testkonfiguration ohne reale Zugangsdaten für `esphome config` und `esphome compile`.
 
 Eine Architekturübersicht und das kleine Geräteprotokoll stehen in [docs/architecture.md](docs/architecture.md).
 
 ## Releaseumfang
 
-Die Merker für Batterie und Tasten sind in 0.3.0 enthalten: [Releaseumfang](docs/ROADMAP.md).
+Die Änderungen stehen im [Releaseumfang](docs/ROADMAP.md). Weitere Ansichten sind noch nicht definiert.
+
+### Update von 0.3.0
+
+In HACS auf **0.4.0** aktualisieren und Home Assistant neu starten. Anschließend den Zeitplan prüfen und speichern: frühere Text-, Kalender- und automatische Seitenwechsel-Intervalle werden zu **Display aus**. Aus mehreren bisherigen Kalenderregeln werden der erste Kalender und die Intervalle der ersten Regel übernommen; ein alter Titelfilter entfällt. Der Manager zeigt dazu einen Migrationshinweis. Die Datenquellen von Fahrplan und Wetter sowie die Geräteschlüssel bleiben erhalten. Alternative Ansichten werden aus der bisherigen Auswahl je Intervall vorbelegt und können dort geändert werden.
 
 ## Lizenz
 

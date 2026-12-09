@@ -18,7 +18,14 @@ def validate_rows(rows):
         raise ValueError("Höchstens 100 Zeitintervalle pro Plan.")
     occupied = [[] for _ in range(7)]
     for row in rows:
-        if not isinstance(row, dict) or set(row) != {"days", "start", "end", "page", "interval"}:
+        if not isinstance(row, dict) or set(row) != {
+            "days",
+            "start",
+            "end",
+            "page",
+            "interval",
+            "alternative_page",
+        }:
             raise ValueError("Ungültiges Zeitintervall.")
         days = row["days"]
         if (
@@ -36,7 +43,15 @@ def validate_rows(rows):
             )
         if not isinstance(row["page"], str) or row["page"] not in PAGES:
             raise ValueError("Bitte einen gültigen Inhalt auswählen.")
-        if type(row["interval"]) is not int or not 60 <= row["interval"] <= 86400:
+        if row["alternative_page"] not in ("", "fahrplan", "wetter"):
+            raise ValueError("Bitte eine gültige alternative Ansicht auswählen.")
+        if row["page"] == "off":
+            row["interval"], row["alternative_page"] = None, ""
+        elif row["alternative_page"] == row["page"]:
+            row["alternative_page"] = ""
+        if row["page"] != "off" and (
+            type(row["interval"]) is not int or not 60 <= row["interval"] <= 86400
+        ):
             raise ValueError("Aktualisierung: ganze Sekunden zwischen 60 und 86400.")
         for day in days:
             if any(
@@ -52,29 +67,7 @@ def validate_plan(data):
     if type(data["schedule_enabled"]) is not bool:
         raise ValueError("Zeitplan aktiv muss ein Schalter sein.")
     validate_rows(data["weekly_schedule"])
-    rules = data["calendar_rules"]
-    if not isinstance(rules, list) or len(rules) > 10:
-        raise ValueError("Höchstens zehn Kalenderregeln.")
-    for rule in rules:
-        if not isinstance(rule, dict) or set(rule) != {"name", "calendars", "match", "intervals"}:
-            raise ValueError("Ungültige Kalenderregel.")
-        if not isinstance(rule["name"], str) or not rule["name"].strip() or len(rule["name"]) > 80:
-            raise ValueError(
-                "Bitte einen Namen für die Kalenderregel vergeben (maximal 80 Zeichen)."
-            )
-        if not isinstance(rule["match"], str) or len(rule["match"]) > 100:
-            raise ValueError("Kalender-Suchtext darf höchstens 100 Zeichen enthalten.")
-        entities = rule["calendars"]
-        if (
-            not isinstance(entities, list)
-            or not 1 <= len(entities) <= 10
-            or any(
-                not isinstance(e, str) or not re.fullmatch(r"calendar\.[a-z0-9_]+", e)
-                for e in entities
-            )
-        ):
-            raise ValueError("Bitte einen bis zehn Kalender für die Regel auswählen.")
-        validate_rows(rule["intervals"])
+    validate_rows(data["exception_schedule"])
 
 
 def migrate_windows(settings, windows):
@@ -94,6 +87,7 @@ def migrate_windows(settings, windows):
                     "end": "23:59" if end == 1440 else f"{end // 60:02}:{end % 60:02}",
                     "page": settings["page"],
                     "interval": interval,
+                    "alternative_page": settings["alternative_page"],
                 }
             )
     return rows
@@ -109,24 +103,16 @@ def event_date(value, tz):
         return None
 
 
-def rule_active(rule, events, now):
+def exception_active(calendar, events, now):
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     end = start + timedelta(days=1)
-    match = rule["match"].strip().casefold()
-    for entity in rule["calendars"]:
-        for event in events.get(entity, []):
-            event_start, event_end = (
-                event_date(event.get("start"), now.tzinfo),
-                event_date(event.get("end"), now.tzinfo),
-            )
-            if (
-                event_start
-                and event_end
-                and event_start < end
-                and event_end > start
-                and (not match or match in str(event.get("summary", "")).casefold())
-            ):
-                return True
+    for event in events.get(calendar, []):
+        event_start, event_end = (
+            event_date(event.get("start"), now.tzinfo),
+            event_date(event.get("end"), now.tzinfo),
+        )
+        if event_start and event_end and event_start < end and event_end > start:
+            return True
     return False
 
 
@@ -148,13 +134,15 @@ def resolve(now, settings, events):
     fallback = {
         "page": settings["page"],
         "interval": settings["slow_interval"],
+        "alternative_page": settings["alternative_page"],
         "source": "Standardanzeige",
     }
     if not settings["schedule_enabled"]:
         return {**fallback, "source": "Manuell"}
-    for index, rule in enumerate(settings["calendar_rules"]):
-        if rule_active(rule, events, now) and (row := matching_row(rule["intervals"], now)):
-            return {**row, "source": rule["name"], "rule": f"calendar-{index}"}
+    if exception_active(settings["exception_calendar"], events, now) and (
+        row := matching_row(settings["exception_schedule"], now)
+    ):
+        return {**row, "source": "Feiertage / Ferien", "rule": "exception"}
     if row := matching_row(settings["weekly_schedule"], now):
         return {**row, "source": "Wochenplan", "rule": "weekly"}
     return fallback
@@ -165,18 +153,17 @@ def plan_due(now, settings, selection, events=None):
     interval = selection["interval"]
     start = minute(selection.get("start", "00:00"))
     anchor = now.replace(hour=start // 60, minute=start % 60, second=0, microsecond=0, fold=0)
-    candidates = [
-        anchor.timestamp()
-        + (int((now.timestamp() - anchor.timestamp()) // interval) + 1) * interval
-    ]
-    if selection["page"] == "off":
-        candidates = []  # Empty panel has no periodic redraw; only plan boundaries matter.
-    rows = settings["weekly_schedule"] + [
-        row
-        for rule in settings["calendar_rules"]
-        if rule_active(rule, events or {}, now)
-        for row in rule["intervals"]
-    ]
+    candidates = []
+    if selection["page"] != "off":
+        candidates.append(
+            anchor.timestamp()
+            + (int((now.timestamp() - anchor.timestamp()) // interval) + 1) * interval
+        )
+    rows = settings["weekly_schedule"] + (
+        settings["exception_schedule"]
+        if exception_active(settings["exception_calendar"], events or {}, now)
+        else []
+    )
     for day_delta in (0, 1):
         day = now.date() + timedelta(days=day_delta)
         edges = {0, 1440}

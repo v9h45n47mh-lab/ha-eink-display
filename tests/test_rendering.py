@@ -8,7 +8,7 @@ from custom_components.eink_display.const import DEFAULTS
 from custom_components.eink_display.renderer import Canvas, render, visible_trains
 
 
-@pytest.mark.parametrize("page", ["fahrplan", "wetter", "kalender", "text"])
+@pytest.mark.parametrize("page", ["fahrplan", "wetter"])
 def test_native_monochrome_pages(page, now, trips):
     snapshot = {
         "page": page,
@@ -36,8 +36,8 @@ def test_visibility_expired_future_and_broken_records(now, trips):
 
 def test_long_text_wraps_and_big_font_does_not_crash(now):
     text = "SehrLangesWort" * 100 + "\nGrüße aus Böhl-Iggelheim."
-    settings = {**DEFAULTS, "font_size": 38, "text": text}
-    png = render({"page": "text", "now": now}, settings)
+    settings = {**DEFAULTS, "font_size": 38}
+    png = render({"page": "fahrplan", "now": now, "train_error": text}, settings)
     assert Image.open(BytesIO(png)).size == (800, 480)
     assert all(len(line) < 100 for line in Canvas().lines(text, 760, 38))
 

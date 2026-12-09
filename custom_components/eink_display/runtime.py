@@ -11,10 +11,11 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .battery import reading
 from .const import DOMAIN
-from .renderer import parse_date, render
+from .renderer import render
 from .schedule import plan_due, resolve
-from .settings import validate
+from .settings import migration_notes, validate
 from .weather import observations
 
 LOGGER = logging.getLogger(__name__)
@@ -24,7 +25,7 @@ class DisplayRuntime:
     def __init__(self, hass, entry):
         self.hass = hass
         self.entry = entry
-        self.settings = validate(dict(entry.options))
+        self.settings = validate(dict(entry.options), migrate=True)
         self.signal = f"{DOMAIN}_{entry.entry_id}"
         self.lock = asyncio.Lock()
         self.png = b""
@@ -42,6 +43,7 @@ class DisplayRuntime:
         self.unsub = None
         self.page = "fahrplan"
         self.battery = None
+        self.rendered_battery = None
         self.override = None
 
     @property
@@ -70,7 +72,7 @@ class DisplayRuntime:
 
     async def reconfigure(self):
         async with self.lock:
-            self.settings = validate(dict(self.entry.options))
+            self.settings = validate(dict(self.entry.options), migrate=True)
             self.cache.clear()
             self.calendar_cache.clear()
             self.due = 0
@@ -82,6 +84,7 @@ class DisplayRuntime:
         updated = validate(
             {
                 **self.settings,
+                "slow_interval": self.settings["slow_interval"] or 300,
                 **(
                     {"schedule_enabled": True}
                     if page == "plan"
@@ -91,40 +94,24 @@ class DisplayRuntime:
         )
         self.hass.config_entries.async_update_entry(self.entry, options=updated)
 
-    def selected_page(self, now, page=None):
-        page = page or self.settings["page"]
-        if page != "auto":
-            return page
-        pages = [
-            key
-            for key, enabled in (
-                ("fahrplan", self.settings["train_entity"]),
-                (
-                    "wetter",
-                    self.settings["weather_entity"]
-                    or any(f["entity"] for f in self.settings["weather_fields"]),
-                ),
-                ("kalender", self.settings["calendar_entities"]),
-                ("text", self.settings["text"]),
-            )
-            if enabled
-        ] or ["text"]
-        return pages[int(now.timestamp()) // self.settings["rotation_interval"] % len(pages)]
+    def battery_reading(self):
+        return reading(self.settings, self.hass.states, self.battery)
 
     async def alternative(self, direction):
-        pages = self.settings["alternative_pages"]
-        if not pages:
-            return
         await self.ensure()
         now = dt_util.utcnow().astimezone(ZoneInfo(self.hass.config.time_zone))
-        index = pages.index(self.page) if self.page in pages else (-1 if direction == "next" else 0)
-        page = pages[(index + (1 if direction == "next" else -1)) % len(pages)]
         events, _ = await self.calendar_schedule(now)
-        self.override = {
-            "page": page,
-            "until": now.timestamp() + self.settings["alternative_duration"],
-            "base": resolve(now, self.settings, events),
-        }
+        base = resolve(now, self.settings, events)
+        if base["page"] == "off" or not base["alternative_page"]:
+            return
+        if self.override:
+            self.override = None
+        else:
+            self.override = {
+                "page": base["alternative_page"],
+                "until": now.timestamp() + self.settings["alternative_duration"],
+                "base": base,
+            }
         await self.ensure(force=True)
 
     async def resume(self):
@@ -142,9 +129,8 @@ class DisplayRuntime:
         events, warnings = {}, []
         if not self.settings["schedule_enabled"]:
             return events, warnings
-        entities = {
-            entity for rule in self.settings["calendar_rules"] for entity in rule["calendars"]
-        }
+        entity = self.settings["exception_calendar"]
+        entities = {entity} if entity and self.settings["exception_schedule"] else set()
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         for entity in sorted(entities):
             cached = self.calendar_cache.get(entity)
@@ -188,13 +174,19 @@ class DisplayRuntime:
         return events, warnings
 
     async def snapshot(self, now, page):
-        data = {"now": now, "page": page, "warnings": [], "battery": self.battery}
+        battery, _, warning = self.battery_reading()
+        data = {
+            "now": now,
+            "page": page,
+            "warnings": [warning] if warning and page != "off" else [],
+            "battery": battery,
+        }
         if page == "fahrplan":
             entity = self.settings["train_entity"]
             state = self.hass.states.get(entity) if entity else None
             if not state:
                 data["train_error"] = (
-                    "Bitte die VRN-Schulbahn-Entität in den Einstellungen auswählen."
+                    "Bitte die VRN-Schulbahn-Entität im Reiter Fahrplan auswählen."
                 )
             elif state.state in ("unavailable", "unknown", "fetch_error", "calendar_error"):
                 data["train_error"] = (
@@ -238,108 +230,78 @@ class DisplayRuntime:
                 self.settings, data.get("weather", {}), self.hass.states
             )
             data["warnings"].extend(warnings)
-        elif page == "kalender":
-            entities = self.settings["calendar_entities"]
-            if not entities:
-                data["calendar_error"] = (
-                    "Bitte mindestens einen Kalender in den Einstellungen auswählen."
-                )
-            else:
-                cached = self.cache.get("calendar")
-                if not cached or cached[0] <= now.timestamp():
-                    events, errors = [], []
-                    for entity in entities:
-                        try:
-                            response = await self.service(
-                                "calendar",
-                                "get_events",
-                                {
-                                    "entity_id": entity,
-                                    "start_date_time": now.isoformat(),
-                                    "end_date_time": (now + timedelta(days=7)).isoformat(),
-                                },
-                            )
-                            for event in response.get(entity, {}).get("events", []):
-                                if isinstance(event, dict) and parse_date(
-                                    event.get("start"), now.tzinfo
-                                ):
-                                    events.append({**event, "calendar": entity})
-                        except Exception:
-                            errors.append(f"Kalender {entity} nicht verfügbar.")
-                    events.sort(key=lambda e: parse_date(e["start"], now.tzinfo))
-                    cached = (now.timestamp() + 300, events, errors)
-                    self.cache["calendar"] = cached
-                data["events"] = [
-                    event
-                    for event in cached[1]
-                    if (
-                        parse_date(event.get("end"), now.tzinfo)
-                        or parse_date(event["start"], now.tzinfo)
-                    )
-                    > now
-                ]
-                data["warnings"].extend(cached[2])
-                if cached[2]:
-                    data["calendar_error"] = "Einige Kalender sind nicht erreichbar. " + " ".join(
-                        cached[2]
-                    )
         return data
 
     async def ensure(self, force=False):
         async with self.lock:
             now = dt_util.utcnow().astimezone(ZoneInfo(self.hass.config.time_zone))
-            events, self.schedule_warnings = await self.calendar_schedule(now, force)
+            events, self.schedule_warnings = await self.calendar_schedule(
+                now, force and self.page != "off"
+            )
             selection = resolve(now, self.settings, events)
             if self.override:
                 if now.timestamp() >= self.override["until"] or selection != self.override["base"]:
                     self.override = None
                 else:
                     selection = {
+                        **selection,
                         "page": self.override["page"],
-                        "interval": self.settings["slow_interval"],
-                        "source": "Alternative Karte",
+                        "interval": selection["interval"],
+                        "alternative_page": selection["page"],
+                        "source": "Alternative Ansicht",
                     }
+            # A blank display never redraws, even for refresh buttons, telemetry or midnight.
+            # Keep evaluating the schedule so the first active interval can resume normally.
+            if self.png and self.page == "off" and selection["page"] == "off":
+                self.selection = selection
+                self.due = plan_due(now, self.settings, selection, events)
+                return
+            first_battery = self.rendered_battery is None and self.battery_reading()[0] is not None
             if (
                 self.png
                 and not force
+                and not first_battery
                 and now.timestamp() < self.due
                 and selection == self.selection
             ):
                 return
-            page = self.selected_page(now, selection["page"])
+            page = selection["page"]
             if force:
                 self.cache.clear()
             snapshot = await self.snapshot(now, page)
             png = await self.hass.async_add_executor_job(render, snapshot, self.settings.copy())
             self.png = png
             self.page = page
+            self.rendered_battery = snapshot["battery"]
             self.revision = hashlib.sha256(png).hexdigest()[:24]
             self.last_render = now
             self.selection = selection
             self.warnings = snapshot["warnings"]
             self.due = plan_due(now, self.settings, selection, events)
-            if selection["page"] == "auto":
-                interval = self.settings["rotation_interval"]
-                self.due = min(self.due, (int(now.timestamp()) // interval + 1) * interval)
             if self.override:
                 self.due = min(self.due, self.override["until"])
             async_dispatcher_send(self.hass, self.signal)
 
     def summary(self, preview=False):
+        battery, source, warning = self.battery_reading()
         result = {
             "id": self.entry.entry_id,
             "name": self.entry.title,
             "settings": self.settings,
             "page": self.page,
             "revision": self.revision,
-            "warnings": self.warnings + self.schedule_warnings,
+            "warnings": self.warnings
+            + self.schedule_warnings
+            + migration_notes(dict(self.entry.options)),
             "schedule": self.selection,
             "last_render": self.last_render.isoformat() if self.last_render else None,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
             "last_ack": self.last_ack.isoformat() if self.last_ack else None,
             "ack_revision": self.ack_revision,
-            "next_refresh": self.due,
-            "battery": self.battery,
+            "next_refresh": self.due if self.page != "off" else None,
+            "battery": battery,
+            "battery_source": source,
+            "battery_warning": warning,
             "alternative_until": self.override["until"] if self.override else None,
         }
         if preview:

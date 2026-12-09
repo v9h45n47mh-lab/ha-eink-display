@@ -1,20 +1,23 @@
 """Constants for E-Ink Display Manager."""
 
 DOMAIN = "eink_display"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 NAME = "E-Ink Display Manager"
 PAGES = {
     "fahrplan": "Fahrplan",
     "wetter": "Wetter",
-    "kalender": "Kalender",
-    "text": "Text",
-    "auto": "Seitenwechsel",
     "off": "Display aus",
 }
 DEFAULTS = {
+    "settings_version": 4,
     "base_url": "http://homeassistant.local:8123",
     "page": "fahrplan",
     "train_entity": "sensor.vrn_schulbahn",
+    "train_title": "Fahrplan",
+    "train_max_connections": 3,
+    "train_show_platforms": True,
+    "train_show_messages": True,
+    "battery_entity": "",
     "weather_entity": "",
     "weather_title": "Wetter zuhause",
     "weather_layout": "hero",
@@ -25,15 +28,11 @@ DEFAULTS = {
         {"metric": "humidity", "entity": "", "label": "Luftfeuchte", "decimals": 0},
         {"metric": "wind_speed", "entity": "", "label": "Wind", "decimals": 1},
     ],
-    "alternative_pages": ["wetter", "kalender", "text"],
+    "alternative_page": "wetter",
     "alternative_duration": 300,
-    "calendar_entities": [],
-    "text": "Willkommen zuhause!",
-    "text_title": "Notizen",
     "fast_windows": "06:00-08:00,12:00-16:00",
     "fast_interval": 60,
     "slow_interval": 300,
-    "rotation_interval": 300,
     "font_size": 28,
     "schedule_enabled": True,
     "weekly_schedule": [
@@ -43,7 +42,9 @@ DEFAULTS = {
             "end": "23:59",
             "page": "fahrplan",
             "interval": 300,
+            "alternative_page": "wetter",
         }
     ],
-    "calendar_rules": [],
+    "exception_calendar": "",
+    "exception_schedule": [],
 }

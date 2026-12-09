@@ -65,21 +65,12 @@ snapshot = {
             ]
         ],
     },
-    "events": [
-        {"start": "2026-12-09T15:00:00+01:00", "summary": "Paket abholen"},
-        {"start": "2026-12-10", "summary": "Bibliothek: Bücher zurückgeben"},
-        {"start": "2026-12-11T18:00:00+01:00", "summary": "Gemeinsam kochen"},
-    ],
 }
 output = ROOT / "docs" / "previews"
 output.mkdir(parents=True, exist_ok=True)
-for page in ("fahrplan", "wetter", "kalender", "text"):
+for page in ("fahrplan", "wetter"):
     data = {**snapshot, "page": page}
-    settings = {
-        **DEFAULTS,
-        "text_title": "Für heute",
-        "text": "Willkommen zuhause!\n\nBitte die Blumen gießen.\n\nAbends gemeinsam kochen.",
-    }
+    settings = DEFAULTS
     (output / (page + ".png")).write_bytes(render(data, settings))
 station = {
     **snapshot,

@@ -73,7 +73,7 @@ class ManagementView(BaseView):
     async def post(self, request, entry_id, action):
         self.admin(request)
         runtime = self.runtime(entry_id)
-        if action == "weather_preview":
+        if action in ("weather_preview", "train_preview"):
             try:
                 settings = validate(await request.json())
             except (ValueError, TypeError) as error:
@@ -83,7 +83,9 @@ class ManagementView(BaseView):
             draft.settings = settings
             draft.battery = runtime.battery
             now = dt_util.utcnow().astimezone(ZoneInfo(self.hass.config.time_zone))
-            snapshot = await draft.snapshot(now, "wetter")
+            snapshot = await draft.snapshot(
+                now, "wetter" if action == "weather_preview" else "fahrplan"
+            )
             png = await self.hass.async_add_executor_job(render, snapshot, settings)
             return web.json_response(
                 {"preview": base64.b64encode(png).decode(), "warnings": snapshot["warnings"]},
@@ -160,9 +162,10 @@ class DeviceView(BaseView):
                     raise ValueError
             except ValueError, TypeError, KeyError:
                 raise web.HTTPBadRequest() from None
-            # Fold telemetry into the next scheduled frame, avoiding extra panel refreshes.
+            # The first valid value immediately replaces the unknown battery placeholder.
             runtime.battery = round(value)
             runtime.last_seen = dt_util.utcnow()
+            await runtime.ensure()
         elif action in ("next", "previous"):
             await runtime.alternative(action)
         elif action == "refresh":

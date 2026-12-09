@@ -3,7 +3,6 @@ from unittest.mock import patch
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-from homeassistant.core import SupportsResponse
 
 from custom_components.eink_display.const import DOMAIN
 from custom_components.eink_display.http import DeviceView, DisplaysView, ManagementView
@@ -11,7 +10,7 @@ from custom_components.eink_display.image import DisplayImage
 
 
 async def test_cached_render_and_image_entity(runtime, hass, now):
-    runtime.settings = {**runtime.settings, "page": "text"}
+    runtime.settings = {**runtime.settings, "page": "fahrplan"}
     with patch("custom_components.eink_display.runtime.dt_util.utcnow", return_value=now):
         await runtime.ensure()
         original = runtime.png
@@ -27,33 +26,6 @@ async def test_cached_render_and_image_entity(runtime, hass, now):
         assert "device_key" not in str(runtime.summary())
 
 
-async def test_calendar_service_aggregation_and_cache(runtime, hass, now):
-    calls = []
-
-    async def events(call):
-        calls.append(call.data)
-        return {
-            call.data["entity_id"]: {
-                "events": [
-                    {
-                        "start": "2026-12-09T14:00:00+01:00",
-                        "end": "2026-12-09T15:00:00+01:00",
-                        "summary": "Termin",
-                    }
-                ]
-            }
-        }
-
-    hass.services.async_register(
-        "calendar", "get_events", events, supports_response=SupportsResponse.ONLY
-    )
-    runtime.settings = {**runtime.settings, "calendar_entities": ["calendar.one", "calendar.two"]}
-    data = await runtime.snapshot(now, "kalender")
-    assert len(data["events"]) == 2
-    await runtime.snapshot(now, "kalender")
-    assert len(calls) == 2
-
-
 async def test_weather_failure_keeps_current_observation(runtime, hass, now):
     hass.states.async_set("weather.house", "rainy", {"temperature": 5})
     runtime.settings = {**runtime.settings, "weather_entity": "weather.house"}
@@ -63,7 +35,7 @@ async def test_weather_failure_keeps_current_observation(runtime, hass, now):
 
 
 async def test_device_protocol_permissions_and_ack(runtime, hass):
-    runtime.settings = {**runtime.settings, "page": "text"}
+    runtime.settings = {**runtime.settings, "page": "fahrplan"}
     await runtime.ensure()
     hass.data[DOMAIN] = {"entries": {runtime.entry.entry_id: runtime}}
     app = web.Application()
@@ -133,7 +105,7 @@ async def test_stop_removes_timer(runtime):
 
 
 async def test_reconfigure_changes_page(runtime):
-    runtime.entry.options = {**runtime.settings, "page": "text", "text": "Neue Seite"}
+    runtime.entry.options = {**runtime.settings, "page": "wetter", "weather_title": "Neue Seite"}
     await runtime.reconfigure()
-    assert runtime.page == "text"
+    assert runtime.page == "wetter"
     assert runtime.revision

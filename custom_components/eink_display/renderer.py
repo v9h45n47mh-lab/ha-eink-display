@@ -7,7 +7,6 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .const import PAGES
 from .weather import observations
 
 WIDTH, HEIGHT = 800, 480
@@ -117,13 +116,7 @@ def render(snapshot, settings):
         output = BytesIO()
         canvas.image.save(output, format="PNG", optimize=True)
         return output.getvalue()
-    title = (
-        settings["text_title"]
-        if page == "text"
-        else settings["weather_title"]
-        if page == "wetter"
-        else PAGES[page]
-    )
+    title = settings["train_title"] if page == "fahrplan" else settings["weather_title"]
     canvas.text(20, 15, title, 30, True, 550)
     canvas.text(620, 19, now.strftime("%d.%m.%Y"), 22, width=160)
     canvas.rule(58)
@@ -131,26 +124,14 @@ def render(snapshot, settings):
         render_trains(canvas, snapshot, settings)
     elif page == "wetter":
         render_weather(canvas, snapshot, settings)
-    elif page == "kalender":
-        render_calendar(canvas, snapshot, settings)
-    else:
-        size = settings["font_size"]
-        canvas.paragraph(
-            20,
-            86,
-            settings["text"] or "Noch kein Text hinterlegt.",
-            size=size,
-            max_lines=340 // (size + 10),
-        )
     canvas.rule(438)
     canvas.text(20, 450, "Stand: " + now.strftime("%H:%M"), 18)
     if page == "fahrplan" and (updated := parse_date(snapshot.get("train_updated"), now.tzinfo)):
         canvas.text(280, 450, "VRN-Abruf: " + updated.strftime("%d.%m. %H:%M"), 18)
     if snapshot.get("warnings"):
         canvas.text(605, 450, "Hinweis", 18, True)
-    if snapshot.get("battery") is not None:
-        label = f"{snapshot['battery']:.0f} %"
-        canvas.text(780 - font(18).getlength(label), 450, label, 18)
+    label = f"{snapshot['battery']:.0f} %" if snapshot.get("battery") is not None else "– %"
+    canvas.text(780 - font(18).getlength(label), 450, label, 18)
     output = BytesIO()
     canvas.image.save(output, format="PNG", optimize=True)
     return output.getvalue()
@@ -184,7 +165,7 @@ def render_trains(c, snapshot, settings):
         return
     size = settings["font_size"]
     row_height = max(112, 2 * (size + 8) + 32)
-    limit = max(1, 352 // row_height)
+    limit = min(settings["train_max_connections"], max(1, 352 // row_height))
     for index, trip in enumerate(trains[:limit]):
         y = 78 + index * row_height
         departure = parse_date(trip.get("departure"), snapshot["now"].tzinfo)
@@ -192,16 +173,29 @@ def render_trains(c, snapshot, settings):
         c.text(
             20, y + 20, " / ".join(map(str, line)) if isinstance(line, list) else line, 30, True, 74
         )
-        c.text(108, y, trip.get("origin_name"), size, width=405)
-        c.text(108, y + size + 8, trip.get("destination_name"), size, width=405)
         c.text(
-            530,
-            y + 3,
-            "Gl. " + clean(trip.get("platform") or trip.get("planned_platform")),
-            23,
-            width=105,
+            108,
+            y,
+            trip.get("origin_name"),
+            size,
+            width=405 if settings["train_show_platforms"] else 525,
         )
-        c.text(530, y + size + 11, "Gl. " + clean(trip.get("arrival_platform")), 23, width=105)
+        c.text(
+            108,
+            y + size + 8,
+            trip.get("destination_name"),
+            size,
+            width=405 if settings["train_show_platforms"] else 525,
+        )
+        if settings["train_show_platforms"]:
+            c.text(
+                530,
+                y + 3,
+                "Gl. " + clean(trip.get("platform") or trip.get("planned_platform")),
+                23,
+                width=105,
+            )
+            c.text(530, y + size + 11, "Gl. " + clean(trip.get("arrival_platform")), 23, width=105)
         cancelled = trip.get("cancelled")
         c.text(
             650,
@@ -232,7 +226,12 @@ def render_trains(c, snapshot, settings):
             if delay > 0:
                 note = f"+{delay} Min · geplant {clean(trip.get('scheduled'))}"
             messages = trip.get("messages", [])
-            if delay > 0 and isinstance(messages, list) and messages:
+            if (
+                settings["train_show_messages"]
+                and delay > 0
+                and isinstance(messages, list)
+                and messages
+            ):
                 note += " · " + " · ".join(map(str, messages))
         if note:
             c.text(108, y + 2 * (size + 8), note, 19, True, 672)
@@ -319,31 +318,3 @@ def render_weather(c, snapshot, settings):
             19,
             width=width - 12,
         )
-
-
-def render_calendar(c, snapshot, settings):
-    events = snapshot.get("events", [])
-    if not events:
-        c.paragraph(
-            20,
-            90,
-            snapshot.get("calendar_error") or "Keine Termine in den nächsten sieben Tagen.",
-            size=settings["font_size"],
-            max_lines=5,
-        )
-        return
-    for index, event in enumerate(events[:5]):
-        y = 78 + index * 67
-        start = parse_date(event.get("start"), snapshot["now"].tzinfo)
-        label = "–"
-        if start:
-            label = (
-                "Heute"
-                if start.date() == snapshot["now"].date()
-                else f"{WEEKDAYS[start.weekday()]} {start:%d.%m.}"
-            )
-            label += " · ganztägig" if len(event.get("start", "")) == 10 else f" · {start:%H:%M}"
-        c.text(20, y, label, 19, True, 760)
-        c.text(20, y + 27, event.get("summary", "Termin"), settings["font_size"], width=760)
-    if len(events) > 5:
-        c.text(20, 415, f"+ {len(events) - 5} weitere Termine", 17)
