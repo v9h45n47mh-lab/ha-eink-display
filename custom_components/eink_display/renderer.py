@@ -1,5 +1,6 @@
 """Native 800x480 monochrome layouts. No browser, HTML or font downloads."""
 
+import re
 from datetime import datetime
 from functools import lru_cache
 from io import BytesIO
@@ -59,6 +60,21 @@ def number(value, suffix=""):
         return f"{float(value):g}".replace(".", ",") + suffix
     except ValueError, TypeError:
         return "–"
+
+
+def station_name(value):
+    return re.sub(r"\bBahnhof\b", "Bhf", clean(value))
+
+
+def line_label(value):
+    labels = []
+    for item in value if isinstance(value, list) else [value]:
+        label = clean(item, "")
+        if match := re.match(r"^S\s*(\d+[A-Za-z]?)\b", label):
+            label = "S" + match[1]
+        if label and label not in labels:
+            labels.append(label)
+    return " / ".join(labels)
 
 
 class Canvas:
@@ -125,10 +141,9 @@ def render(snapshot, settings):
     elif page == "wetter":
         render_weather(canvas, snapshot, settings)
     canvas.rule(438)
-    canvas.text(20, 450, "Stand: " + now.strftime("%H:%M"), 18)
-    if page == "fahrplan" and (updated := parse_date(snapshot.get("train_updated"), now.tzinfo)):
-        canvas.text(280, 450, "VRN-Abruf: " + updated.strftime("%d.%m. %H:%M"), 18)
-    if snapshot.get("warnings"):
+    updated = parse_date(snapshot.get("train_updated"), now.tzinfo) if page == "fahrplan" else now
+    canvas.text(20, 450, "Stand: " + (updated.strftime("%H:%M") if updated else "–"), 18)
+    if page != "fahrplan" and snapshot.get("warnings"):
         canvas.text(605, 450, "Hinweis", 18, True)
     label = f"{snapshot['battery']:.0f} %" if snapshot.get("battery") is not None else "– %"
     canvas.text(780 - font(18).getlength(label), 450, label, 18)
@@ -169,21 +184,22 @@ def render_trains(c, snapshot, settings):
     for index, trip in enumerate(trains[:limit]):
         y = 78 + index * row_height
         departure = parse_date(trip.get("departure"), snapshot["now"].tzinfo)
-        line = trip.get("lines", [])
-        c.text(
-            20, y + 20, " / ".join(map(str, line)) if isinstance(line, list) else line, 30, True, 74
-        )
+        line = line_label(trip.get("lines", []))
+        line_size = 30
+        while line_size > 12 and font(line_size, True).getlength(line) > 74:
+            line_size -= 1
+        c.text(20, y + 20, line, line_size, True, 74)
         c.text(
             108,
             y,
-            trip.get("origin_name"),
+            station_name(trip.get("origin_name")),
             size,
             width=405 if settings["train_show_platforms"] else 525,
         )
         c.text(
             108,
             y + size + 8,
-            trip.get("destination_name"),
+            station_name(trip.get("destination_name")),
             size,
             width=405 if settings["train_show_platforms"] else 525,
         )

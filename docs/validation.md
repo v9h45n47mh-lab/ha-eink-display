@@ -1,4 +1,4 @@
-# Prüfprotokoll 0.4.1
+# Prüfprotokoll 0.4.2
 
 Stand: 9. Dezember 2026.
 
@@ -29,3 +29,5 @@ Der lokale Browsercheck lief mit Chromium 158 aus dem npm-Paket @sparticuz/chrom
 Noch offen: physischer E1001-Test, sichtbare Polarität/Panelqualität, WLAN in der Zielumgebung, Erstinstallation/OTA auf dem echten Gerät und End-to-End-Abgleich mit realen Wetter- und Kalenderanbietern. Die Softwaretests verwenden kontrollierte Beispielzustände und HA-Serviceantworten. Eine API-Bestätigung ist kein Beweis für korrekt gezeichnete Hardwarepixel. Batterieschätzung, physische Tasten und automatischer Wiederbeginn müssen zusätzlich am echten Display bestätigt werden. Test-Firmware mit Dummy-Zugangsdaten wird nicht als betriebsfertige Firmware veröffentlicht.
 
 Neu in 0.4.1 geprüft: Registrierung und Metadaten der Batterieentität, fehlender Messwert, gültige 0 %, direkte Telemetrie ohne Rückkopplung zur wählbaren Bildquelle, Benachrichtigung abonnierter Entitäten bei Display aus sowie Zurückweisung ungültiger oder nicht authentifizierter Meldungen. Im echten HA-Starttest wurden die neuen Prozentwerte zusätzlich über die HTTP-Geräteschnittstelle gesendet und die HA-Zustände kontrolliert.
+
+Neu in 0.4.2: 108 Python-Tests erneut erfolgreich. Die tatsächlich gezeichneten Texte und das erzeugte PNG wurden zusätzlich mit abweichender VRN-Abruf- und Renderzeit geprüft: UTC-Abrufzeit korrekt als lokale Uhrzeit unter „Stand“, fehlende Abrufzeit als Strich, vollständig weiße Fußzeilenmitte trotz Datenwarnung, S2 ohne Kürzungspunkte sowie Bahnhof → Bhf bei unverändertem Hbf. Die erzeugte 800×480-Vorschau wurde visuell geprüft.

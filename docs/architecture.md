@@ -19,7 +19,7 @@ Basis: `/api/eink_display/device/<entry_id>`. Alle Anfragen brauchen `X-Eink-Key
 
 Die Revision ist ein gekürzter SHA-256-Hash des PNG. Bei unveränderten Bytes wird kein erneuter Panelrefresh ausgelöst. Die Empfängerfirmware übernimmt `loaded_revision` erst nach erfolgreichem Download und dem Displayupdate-Aufruf. Fehlgeschlagene Bestätigungen werden nachgeholt. HTTPS validiert Serverzertifikate; lokale HTTP-Verbindungen benötigen ein vertrauenswürdiges LAN.
 
-Es gibt keinen Screenshotbrowser und kein HA-Langzeittoken auf dem Gerät. ESPHome ist das Firmware-Bauwerkzeug und der Hardwaretreiber; der Device Builder muss während des Betriebs nicht laufen. Die Firmware aus 0.3.0 ist für 0.4.1 unverändert.
+Es gibt keinen Screenshotbrowser und kein HA-Langzeittoken auf dem Gerät. ESPHome ist das Firmware-Bauwerkzeug und der Hardwaretreiber; der Device Builder muss während des Betriebs nicht laufen. Die Firmware aus 0.3.0 ist für 0.4.2 unverändert.
 
 ## Zeitplan und Migration in 0.4.0
 
@@ -33,7 +33,7 @@ Jeder 15-Sekunden-Tick löst die aktuelle Regel auf. Wechsel der Regel erzeugen 
 
 ## Inhalte und Vorschauen
 
-Fahrplanoptionen: `train_entity`, `train_title`, `font_size`, `train_max_connections` (1–3), `train_show_platforms`, `train_show_messages`. Quelldaten sind `display_trips` und `last_success`; der Manager startet keine VRN-Abfragen.
+Fahrplanoptionen: `train_entity`, `train_title`, `font_size`, `train_max_connections` (1–3), `train_show_platforms`, `train_show_messages`. Quelldaten sind `display_trips` und `last_success`; der Manager startet keine VRN-Abfragen. Die Fahrplan-Fußzeile zeigt links ausschließlich „Stand: HH:MM“ aus `last_success` (bei fehlender/ungültiger Zeit „Stand: –“), rechts den Akku. Die Mitte bleibt leer. S-Bahn-Namen werden auf ihre Linienkennung reduziert, doppelte Einträge entfernt und „Bahnhof“ in Stationsnamen als „Bhf“ ausgegeben.
 
 `weather_fields` enthält 1–6 Objekte mit `metric`, `entity`, `label`, `decimals`. Leere `entity` bedeutet Wetterattribut; ein ausgewählter Sensor ist maßgeblich und wird bei Fehlern nicht ersetzt. Wetterzustand/Vorhersage kommen aus `weather_entity`. `weather_title`, `weather_layout` (`hero`/`grid`), `weather_forecast_days` (0–3) und `weather_show_condition` bestimmen das Layout. Sensorwerte behalten ihre Einheit.
 

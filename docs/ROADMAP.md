@@ -1,3 +1,10 @@
+# In Version 0.4.2 angepasst
+
+- Fahrplan: „Stand: HH:MM“ zeigt den letzten VRN-Abruf; kein Datum und keine zusätzliche Angabe in der Fußzeilenmitte. Ohne Abrufzeit „Stand: –“.
+- S-Bahn-Linien kompakt als z. B. „S2“, ohne Zugnummernzusatz und ohne doppelte Linien. Unterschiedliche Linien bleiben erhalten; lange Kombinationen werden kleiner gesetzt.
+- „Bahnhof“ in Abfahrts-/Zielnamen wird „Bhf“. „Hbf“ bleibt unverändert.
+- Akku bleibt rechts unten; Datenwarnungen zum Fahrplan bleiben in der Manager-Oberfläche.
+
 # In Version 0.4.1 korrigiert
 
 - Akkustand als eigene, standardmäßig aktivierte HA-Entität beim Manager-Gerät; Geräteklasse Batterie, Einheit Prozent.

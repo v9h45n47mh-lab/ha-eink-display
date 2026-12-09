@@ -2,7 +2,7 @@
 
 Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan und Wetter werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
 
-**Version 0.4.1 – Akkustand zusätzlich als eigene Home-Assistant-Entität.** Alternative Ansicht je Zeitintervall, sortierbarer Wochenplan, Fahrplan- und Wettereditor bleiben enthalten. Lokale Oberfläche mit HA UI Kit 1.18.1. Geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware aus 0.3.0 bleibt unverändert und kann weiterverwendet werden. Details: [Prüfprotokoll](docs/validation.md).
+**Version 0.4.2 – kompaktere Fahrplananzeige mit VRN-Abrufzeit unter „Stand“.** Alternative Ansicht je Zeitintervall, sortierbarer Wochenplan, Fahrplan- und Wettereditor bleiben enthalten. Lokale Oberfläche mit HA UI Kit 1.18.1. Geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware aus 0.3.0 bleibt unverändert und kann weiterverwendet werden. Details: [Prüfprotokoll](docs/validation.md).
 
 ![Fahrplan mit Beispieldaten](docs/previews/fahrplan.png)
 
@@ -94,7 +94,7 @@ Die Bildintervalle ändern **nicht** die Aktualisierungsintervalle der Quelldate
 - **Wetter:** aktuelle Messwerte aus den ausgewählten HA-Sensoren bzw. der Wetter-Entität; tägliche Vorhersage über `weather.get_forecasts`, maximal alle 30 Minuten. Ohne unterstützte Tagesvorhersage werden weiterhin die aktuellen Werte angezeigt.
 - **Feiertage/Ferien:** `calendar.get_events` prüft den gemeinsamen Kalender für die Zeitplanausnahmen; Termine werden nicht als eigene Seite angezeigt.
 
-Die Uhrzeit **Stand** bezeichnet die Bilderzeugung, **VRN-Abruf** den letzten erfolgreichen VRN-Datenabruf. **Bild vom Gerät bestätigt** bestätigt, dass die Empfängerfirmware das Bild geladen und den Zeichenbefehl ausgeführt hat. Es ist keine optische Überprüfung des Panels.
+Beim Fahrplan zeigt **Stand: HH:MM** den letzten erfolgreichen VRN-Datenabruf in der HA-Zeitzone, ohne Datum und ohne zweite Angabe in der Fußzeilenmitte. Fehlt die Abrufzeit, erscheint **Stand: –**. Bei Wetter bezeichnet **Stand** weiterhin die Bilderzeugung. „Bahnhof“ wird in Abfahrts- und Zielnamen zu „Bhf“ abgekürzt; S-Bahn-Bezeichnungen werden kompakt ohne Zugnummernzusatz dargestellt, doppelte Linien entfernt. **Bild vom Gerät bestätigt** bestätigt, dass die Empfängerfirmware das Bild geladen und den Zeichenbefehl ausgeführt hat. Es ist keine optische Überprüfung des Panels.
 
 ## Tasten und Automationen
 
@@ -142,9 +142,9 @@ Eine Architekturübersicht und das kleine Geräteprotokoll stehen in [docs/archi
 
 Die Änderungen stehen im [Releaseumfang](docs/ROADMAP.md). Weitere Ansichten sind noch nicht definiert.
 
-### Update auf 0.4.1
+### Update auf 0.4.2
 
-In HACS auf **0.4.1** aktualisieren und Home Assistant neu starten. Der neue Akkustand-Sensor wird automatisch angelegt; mit Empfängerfirmware ab 0.3.0 ist kein Flashen nötig. Beim Umstieg von 0.3.0 oder älter zusätzlich den Zeitplan prüfen und speichern: frühere Text-, Kalender- und automatische Seitenwechsel-Intervalle werden zu **Display aus**. Aus mehreren bisherigen Kalenderregeln werden der erste Kalender und die Intervalle der ersten Regel übernommen; ein alter Titelfilter entfällt. Der Manager zeigt dazu einen Migrationshinweis. Die Datenquellen von Fahrplan und Wetter sowie die Geräteschlüssel bleiben erhalten. Alternative Ansichten werden aus der bisherigen Auswahl je Intervall vorbelegt und können dort geändert werden.
+In HACS auf **0.4.2** aktualisieren und Home Assistant neu starten. Der neue Akkustand-Sensor wird automatisch angelegt; mit Empfängerfirmware ab 0.3.0 ist kein Flashen nötig. Beim Umstieg von 0.3.0 oder älter zusätzlich den Zeitplan prüfen und speichern: frühere Text-, Kalender- und automatische Seitenwechsel-Intervalle werden zu **Display aus**. Aus mehreren bisherigen Kalenderregeln werden der erste Kalender und die Intervalle der ersten Regel übernommen; ein alter Titelfilter entfällt. Der Manager zeigt dazu einen Migrationshinweis. Die Datenquellen von Fahrplan und Wetter sowie die Geräteschlüssel bleiben erhalten. Alternative Ansichten werden aus der bisherigen Auswahl je Intervall vorbelegt und können dort geändert werden.
 
 ## Lizenz
 
