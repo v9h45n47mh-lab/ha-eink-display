@@ -1,0 +1,19 @@
+{
+  "title": "E-Ink Display Manager",
+  "config": {
+    "step": {"user": {
+      "title": "reTerminal E1001 verbinden",
+      "description": "Gib die lokale Adresse von Home Assistant an, die das Display über WLAN erreichen kann. Inhalte, Vorschau und Empfänger-Konfiguration findest du anschließend in der Seitenleiste unter E-Ink Display Manager.",
+      "data": {"name": "Name des Displays", "base_url": "Lokale Home-Assistant-Adresse"}
+    }},
+    "error": {"invalid_config": "Bitte einen Namen und eine gültige HTTP(S)-Basisadresse ohne Pfad eingeben."}
+  },
+  "options": {
+    "step": {"init": {
+      "title": "Display-Verbindung",
+      "description": "Inhalte und Zeitplan konfigurierst du in der Seitenleiste unter E-Ink Display Manager. Nach einer Änderung der Serveradresse die Empfänger-Konfiguration neu herunterladen und installieren.",
+      "data": {"base_url": "Lokale Home-Assistant-Adresse"}
+    }},
+    "error": {"invalid_config": "Bitte eine gültige HTTP(S)-Basisadresse ohne Pfad eingeben."}
+  }
+}

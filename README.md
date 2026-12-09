@@ -2,7 +2,11 @@
 
 Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan, Wetter, Kalender und freie Texte werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
 
-**Version 0.1.0 – erste Testversion.** Die Software wird mit Home Assistant 2026.12.1 und ESPHome 2026.11.2 geprüft. Ein Test am physischen E1001 steht noch aus. Bitte die bisherige ESPHome-Konfiguration vor der Umstellung sichern.
+**Version 0.1.0 – erste Testversion.** Mit Home Assistant 2026.12.1 geprüft, Empfängerfirmware mit ESPHome 2026.11.2 erfolgreich kompiliert. 38 Python-Tests und drei Oberflächentests bestehen; Einrichtung, fünf Entitäten, Seitenwechsel und Entladen wurden in einer separaten HA-Testinstanz geprüft. Ein Test am physischen E1001 steht noch aus. Bitte die bisherige ESPHome-Konfiguration vor der Umstellung sichern. Details: [Prüfprotokoll](docs/validation.md).
+
+![Fahrplan mit Beispieldaten](docs/previews/fahrplan.png)
+
+Weitere Vorschauen: [Wetter](docs/previews/wetter.png), [Kalender](docs/previews/kalender.png), [Text](docs/previews/text.png).
 
 ## Bedienung
 
@@ -89,6 +93,8 @@ python3.14 -m venv .venv
 .venv/bin/pytest
 .venv/bin/ruff check .
 node --check custom_components/eink_display/frontend/panel.js
+npm ci
+npm test
 ```
 
 Tests prüfen native Schwarzweißausgabe, volle Breite, Sichtbarkeitsfenster, Zeitgrenzen und Zeitumstellung, API-Zugriffsschutz, Revisionsabgleich, Bestätigungen, Caching, Kalenderaggregation und Datenquellenausfälle. Beispieldaten und Bilder entstehen mit `python scripts/render_examples.py`. `scripts/check_firmware.py` erzeugt eine Testkonfiguration ohne reale Zugangsdaten für `esphome config` und `esphome compile`.

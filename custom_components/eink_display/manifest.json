@@ -1,0 +1,13 @@
+{
+  "domain": "eink_display",
+  "name": "E-Ink Display Manager",
+  "version": "0.1.0",
+  "codeowners": ["@v9h45n47mh-lab"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "image", "panel_custom"],
+  "documentation": "https://github.com/v9h45n47mh-lab/ha-eink-display",
+  "issue_tracker": "https://github.com/v9h45n47mh-lab/ha-eink-display/issues",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "requirements": []
+}

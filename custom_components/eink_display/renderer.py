@@ -1,0 +1,307 @@
+"""Native 800x480 monochrome layouts. No browser, HTML or font downloads."""
+
+from datetime import datetime
+from functools import lru_cache
+from io import BytesIO
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from .const import PAGES
+
+WIDTH, HEIGHT = 800, 480
+FONTS = Path(__file__).parent / "fonts"
+CONDITIONS = {
+    "clear-night": "Klare Nacht",
+    "cloudy": "Bewölkt",
+    "exceptional": "Ungewöhnliches Wetter",
+    "fog": "Nebel",
+    "hail": "Hagel",
+    "lightning": "Gewitter",
+    "lightning-rainy": "Gewitterregen",
+    "partlycloudy": "Leicht bewölkt",
+    "pouring": "Starkregen",
+    "rainy": "Regen",
+    "snowy": "Schnee",
+    "snowy-rainy": "Schneeregen",
+    "sunny": "Sonnig",
+    "windy": "Windig",
+    "windy-variant": "Windig / bewölkt",
+}
+WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+
+@lru_cache(maxsize=64)
+def font(size, bold=False):
+    return ImageFont.truetype(
+        str(FONTS / ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")), size
+    )
+
+
+def parse_date(value, zone):
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.replace(tzinfo=zone) if parsed.tzinfo is None else parsed.astimezone(zone)
+    except ValueError:
+        return None
+
+
+def clean(value, fallback="–"):
+    if value is None or value == "":
+        return fallback
+    return " ".join(str(value).split())
+
+
+def number(value, suffix=""):
+    try:
+        return f"{float(value):g}".replace(".", ",") + suffix
+    except ValueError, TypeError:
+        return "–"
+
+
+class Canvas:
+    def __init__(self):
+        self.image = Image.new("1", (WIDTH, HEIGHT), 1)
+        self.draw = ImageDraw.Draw(self.image)
+        self.draw.fontmode = "1"
+
+    def text(self, x, y, value, size=28, bold=False, width=None):
+        value = clean(value, "")
+        face = font(size, bold)
+        if width is not None and face.getlength(value) > width:
+            while value and face.getlength(value + "…") > width:
+                value = value[:-1]
+            value += "…"
+        self.draw.text((x, y), value, font=face, fill=0, anchor="lt")
+
+    def lines(self, value, width, size=28, bold=False):
+        face = font(size, bold)
+        result = []
+        for paragraph in str(value).splitlines() or [""]:
+            line = ""
+            for word in paragraph.split():
+                if line and face.getlength(line + " " + word) > width:
+                    result.append(line)
+                    line = ""
+                while face.getlength(word) > width:
+                    piece = word
+                    while piece and face.getlength(piece) > width:
+                        piece = piece[:-1]
+                    if not piece:
+                        break
+                    result.append(piece)
+                    word = word[len(piece) :]
+                line = (line + " " + word).strip()
+            result.append(line)
+        return result
+
+    def paragraph(self, x, y, value, width=760, size=28, max_lines=8, bold=False):
+        lines = self.lines(value, width, size, bold)
+        for index, line in enumerate(lines[:max_lines]):
+            if index == max_lines - 1 and len(lines) > max_lines:
+                line = line.rstrip() + " …"
+            self.text(x, y + index * (size + 10), line, size, bold, width)
+
+    def rule(self, y):
+        self.draw.line((20, y, 780, y), fill=0, width=2)
+
+
+def render(snapshot, settings):
+    canvas = Canvas()
+    now = snapshot["now"]
+    page = snapshot["page"]
+    title = settings["text_title"] if page == "text" else PAGES[page]
+    canvas.text(20, 15, title, 30, True, 550)
+    canvas.text(620, 19, now.strftime("%d.%m.%Y"), 22, width=160)
+    canvas.rule(58)
+    if page == "fahrplan":
+        render_trains(canvas, snapshot, settings)
+    elif page == "wetter":
+        render_weather(canvas, snapshot)
+    elif page == "kalender":
+        render_calendar(canvas, snapshot, settings)
+    else:
+        size = settings["font_size"]
+        canvas.paragraph(
+            20,
+            86,
+            settings["text"] or "Noch kein Text hinterlegt.",
+            size=size,
+            max_lines=340 // (size + 10),
+        )
+    canvas.rule(438)
+    canvas.text(20, 450, "Bild: " + now.strftime("%H:%M"), 18)
+    if page == "fahrplan" and (updated := parse_date(snapshot.get("train_updated"), now.tzinfo)):
+        canvas.text(280, 450, "VRN-Abruf: " + updated.strftime("%d.%m. %H:%M"), 18)
+    if snapshot.get("warnings"):
+        canvas.text(640, 450, "Hinweis", 18, True)
+    output = BytesIO()
+    canvas.image.save(output, format="PNG", optimize=True)
+    return output.getvalue()
+
+
+def visible_trains(trips, now):
+    result = []
+    for trip in trips if isinstance(trips, list) else []:
+        if not isinstance(trip, dict):
+            continue
+        departure = parse_date(trip.get("departure"), now.tzinfo)
+        until = parse_date(trip.get("visible_until") or trip.get("departure"), now.tzinfo)
+        if departure and until and now < until and departure.timestamp() <= now.timestamp() + 7200:
+            result.append(trip)
+    return sorted(result, key=lambda x: parse_date(x["departure"], now.tzinfo))
+
+
+def render_trains(c, snapshot, settings):
+    if error := snapshot.get("train_error"):
+        c.paragraph(20, 82, error, bold=True, max_lines=3)
+        return
+    trains = visible_trains(snapshot.get("trains", []), snapshot["now"])
+    if not trains:
+        c.paragraph(
+            20,
+            90,
+            "Keine beobachtete Abfahrt in den nächsten zwei Stunden.",
+            size=settings["font_size"],
+            max_lines=5,
+        )
+        return
+    size = settings["font_size"]
+    row_height = max(112, 2 * (size + 8) + 32)
+    limit = max(1, 352 // row_height)
+    for index, trip in enumerate(trains[:limit]):
+        y = 78 + index * row_height
+        departure = parse_date(trip.get("departure"), snapshot["now"].tzinfo)
+        line = trip.get("lines", [])
+        c.text(
+            20, y + 20, " / ".join(map(str, line)) if isinstance(line, list) else line, 30, True, 74
+        )
+        c.text(108, y, trip.get("origin_name"), size, width=405)
+        c.text(108, y + size + 8, trip.get("destination_name"), size, width=405)
+        c.text(
+            530,
+            y + 3,
+            "Gl. " + clean(trip.get("platform") or trip.get("planned_platform")),
+            23,
+            width=105,
+        )
+        c.text(530, y + size + 11, "Gl. " + clean(trip.get("arrival_platform")), 23, width=105)
+        cancelled = trip.get("cancelled")
+        c.text(
+            650,
+            y - 2,
+            trip.get("scheduled") if cancelled else departure.strftime("%H:%M"),
+            34,
+            True,
+            130,
+        )
+        c.text(
+            650,
+            y + size + 6,
+            trip.get("arrival_scheduled") if cancelled else trip.get("arrival"),
+            32,
+            False,
+            130,
+        )
+        note = ""
+        if cancelled:
+            note = "Fällt aus"
+        elif trip.get("missing"):
+            note = "Kein aktueller VRN-Treffer"
+        else:
+            try:
+                delay = int(trip.get("delay") or 0)
+            except TypeError, ValueError:
+                delay = 0
+            if delay > 0:
+                note = f"+{delay} Min · geplant {clean(trip.get('scheduled'))}"
+            messages = trip.get("messages", [])
+            if delay > 0 and isinstance(messages, list) and messages:
+                note += " · " + " · ".join(map(str, messages))
+        if note:
+            c.text(108, y + 2 * (size + 8), note, 19, True, 672)
+        if index < min(len(trains), limit) - 1:
+            c.rule(y + row_height - 10)
+    if len(trains) > limit:
+        c.text(20, 412, f"+ {len(trains) - limit} weitere Verbindungen", 18)
+
+
+def render_weather(c, snapshot):
+    weather = snapshot.get("weather") or {}
+    attrs = weather.get("attributes", {})
+    if not weather or weather.get("state") in ("unavailable", "unknown"):
+        c.paragraph(
+            20, 90, "Wetter nicht verfügbar. Bitte eine Wetter-Entität auswählen.", bold=True
+        )
+        return
+    c.text(20, 82, CONDITIONS.get(weather["state"], weather["state"]), 32, True, 760)
+    c.text(
+        20,
+        142,
+        number(attrs.get("temperature"), attrs.get("temperature_unit", "°C")),
+        88,
+        True,
+        450,
+    )
+    c.text(470, 155, "Luftfeuchte " + number(attrs.get("humidity"), " %"), 25, width=310)
+    c.text(
+        470,
+        200,
+        "Wind " + number(attrs.get("wind_speed"), " " + attrs.get("wind_speed_unit", "km/h")),
+        25,
+        width=310,
+    )
+    c.rule(270)
+    forecast = weather.get("forecast", [])
+    if not forecast:
+        c.text(20, 300, "Keine Tagesvorhersage verfügbar", 25, width=760)
+    for i, item in enumerate(forecast[:3]):
+        x = 20 + i * 256
+        day = parse_date(item.get("datetime"), snapshot["now"].tzinfo)
+        label = f"{WEEKDAYS[day.weekday()]} {day:%d.%m.}" if day else "–"
+        c.text(x, 290, label, 25, True, 240)
+        c.text(
+            x,
+            334,
+            number(item.get("temperature"), "°") + " / " + number(item.get("templow"), "°"),
+            30,
+            True,
+            240,
+        )
+        c.text(
+            x,
+            382,
+            CONDITIONS.get(item.get("condition"), clean(item.get("condition"))),
+            20,
+            width=240,
+        )
+
+
+def render_calendar(c, snapshot, settings):
+    events = snapshot.get("events", [])
+    if not events:
+        c.paragraph(
+            20,
+            90,
+            snapshot.get("calendar_error") or "Keine Termine in den nächsten sieben Tagen.",
+            size=settings["font_size"],
+            max_lines=5,
+        )
+        return
+    for index, event in enumerate(events[:5]):
+        y = 78 + index * 67
+        start = parse_date(event.get("start"), snapshot["now"].tzinfo)
+        label = "–"
+        if start:
+            label = (
+                "Heute"
+                if start.date() == snapshot["now"].date()
+                else f"{WEEKDAYS[start.weekday()]} {start:%d.%m.}"
+            )
+            label += " · ganztägig" if len(event.get("start", "")) == 10 else f" · {start:%H:%M}"
+        c.text(20, y, label, 19, True, 760)
+        c.text(20, y + 27, event.get("summary", "Termin"), settings["font_size"], width=760)
+    if len(events) > 5:
+        c.text(20, 415, f"+ {len(events) - 5} weitere Termine", 17)
