@@ -1,6 +1,6 @@
 import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, weekdayPicker, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
 
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const pages = {fahrplan:'Fahrplan', wetter:'Wetter', off:'Display aus'};
 const metrics = {temperature:'Temperatur',apparent_temperature:'Gefühlt',humidity:'Luftfeuchte',wind_speed:'Wind',wind_gust_speed:'Windböen',wind_bearing:'Windrichtung',pressure:'Luftdruck',precipitation:'Regen',uv_index:'UV-Index',illuminance:'Helligkeit',custom:'Eigener Messwert'};
 const weekdays = ['Mo','Di','Mi','Do','Fr','Sa','So'];
@@ -188,11 +188,13 @@ class EinkDisplayPanel extends HTMLElement {
       row({title:'Wetterzustand anzeigen',trailing:toggle({label:'Wetterzustand anzeigen',action:'weather-condition',checked:s.weather_show_condition,iconOnly:true})}) +
       '<p class="hint">Deine Wetterstation kann alle aktuellen Werte liefern, auch ohne Wetter-Entität. Die Vorhersage benötigt eine Wetter-Entität mit Tagesvorhersagen. Messeinheiten werden aus der jeweiligen Quelle übernommen.</p>'}) +
       section({id:'weather-fields',title:'Messwerte und Reihenfolge',content:
+        '<p class="hint">Im Fahrplan anzeigen: Einen Messwert für die Mitte der Fahrplan-Fußzeile markieren. Eine neue Auswahl ersetzt die bisherige; ohne Markierung bleibt die Mitte leer.</p>'+
         s.weather_fields.map((f,index)=>row({title:f.label,description:(f.entity||'Aus Wetter-Entität')+' · '+f.decimals+' Nachkommastellen',trailing:
           iconButton({icon:'edit',label:'Messwert bearbeiten',action:'edit-weather',data:{index}})+
           iconButton({icon:'up',label:'Messwert nach oben',action:'move-weather',disabled:index===0,data:{index,direction:-1}})+
           iconButton({icon:'down',label:'Messwert nach unten',action:'move-weather',disabled:index===s.weather_fields.length-1,data:{index,direction:1}})+
-          iconButton({icon:'trash',label:'Messwert entfernen',action:'delete-weather',disabled:s.weather_fields.length===1,danger:true,data:{index}})})).join('')+
+          iconButton({icon:'trash',label:'Messwert entfernen',action:'delete-weather',disabled:s.weather_fields.length===1,danger:true,data:{index}})})+
+          '<div class="eink-footer-choice">'+toggle({label:f.label+' im Fahrplan anzeigen',action:'weather-train-footer',checked:!!f.train_footer,data:{index}})+'</div>').join('')+
         button({label:'Messwert hinzufügen',icon:'add',action:'add-weather',disabled:s.weather_fields.length>=6})+
         '<p class="hint">Bis zu sechs Werte. Mit dem Stift Messgröße, Beschriftung, Sensor und Nachkommastellen wählen. Ein nicht erreichbarer Sensor erscheint als „–“.</p>'})+
       section({id:'weather-design-preview',title:'Entwurf als Displaybild',content:
@@ -229,6 +231,7 @@ class EinkDisplayPanel extends HTMLElement {
       #preview,#weather-preview,#train-preview{display:block;width:100%;height:auto;aspect-ratio:5/3;object-fit:contain;background:#fff;image-rendering:pixelated;border:1px solid var(--divider-color,#ddd)}
       #weather-preview[hidden],#train-preview[hidden],.interval-options[hidden],.fallback-options[hidden]{display:none}
       #warnings{color:var(--error-color,#db4437)}.eink-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      .eink-footer-choice{padding:4px 0 12px}.eink-footer-choice .toggle{max-width:100%;text-align:left}.eink-footer-choice .toggle span:last-child{white-space:normal;overflow-wrap:anywhere}
       @media(max-width:600px){.eink-shell{margin:8px auto;padding:0 8px}.eink-editor-grid{grid-template-columns:1fr}}
     </style>${panelHeader({title:'E-Ink Manager',dirty:this.changed,busy:this.busy,reload:false,save:!!this.selected})}
     <div class="eink-shell"><ha-card>${navigation({label:'E-Ink Manager',items:[{id:'overview',label:'Übersicht'},{id:'schedule',label:'Zeitplan'},{id:'train',label:'Fahrplan'},{id:'weather',label:'Wetter'}],active:this.tab,help:false})}
@@ -272,7 +275,7 @@ class EinkDisplayPanel extends HTMLElement {
       }
       if(editor.index===null) rows.push(item); else rows[editor.index]=item;
     } else if(editor.kind==='weather') {
-      const item={metric:value('weather-metric'),entity:value('weather-sensor'),label:value('weather-label').trim(),decimals:Number(value('weather-decimals'))};
+      const item={metric:value('weather-metric'),entity:value('weather-sensor'),label:value('weather-label').trim(),decimals:Number(value('weather-decimals')),train_footer:editor.index!==null&&!!this.draft.weather_fields[editor.index].train_footer};
       if(!item.label || !Number.isInteger(item.decimals) || item.decimals<0 || item.decimals>2 || (['precipitation','illuminance','custom'].includes(item.metric) && !item.entity)) {
         root.getElementById('editor-error').innerHTML=notice('Beschriftung und 0–2 Nachkommastellen angeben; Regen, Helligkeit und eigene Werte benötigen einen Sensor.',{error:true});return;
       }
@@ -288,6 +291,7 @@ class EinkDisplayPanel extends HTMLElement {
     if(action==='train-platforms'){this.draft.train_show_platforms=checked;this.dirty();return;}
     if(action==='train-messages'){this.draft.train_show_messages=checked;this.dirty();return;}
     if(action==='weather-condition') {this.draft.weather_show_condition=checked;this.dirty();return;}
+    if(action==='weather-train-footer') {this.draft.weather_fields.forEach((field,index)=>field.train_footer=checked&&index===Number(data.index));this.render();return;}
     if(action==='add-weather') return this.openWeather();
     if(action==='edit-weather') return this.openWeather(Number(data.index));
     if(action==='delete-weather') {if(this.draft.weather_fields.length>1)this.draft.weather_fields.splice(Number(data.index),1);this.render();return;}

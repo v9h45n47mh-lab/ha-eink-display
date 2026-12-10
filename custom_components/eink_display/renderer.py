@@ -123,6 +123,15 @@ class Canvas:
     def rule(self, y):
         self.draw.line((20, y, 780, y), fill=0, width=2)
 
+    def centered_text(self, x, y, value, size=18, width=360):
+        value = clean(value, "")
+        face = font(size)
+        if face.getlength(value) > width:
+            while value and face.getlength(value + "…") > width:
+                value = value[:-1]
+            value += "…"
+        self.text(x - face.getlength(value) / 2, y, value, size)
+
 
 def render(snapshot, settings):
     canvas = Canvas()
@@ -143,6 +152,16 @@ def render(snapshot, settings):
     canvas.rule(438)
     updated = parse_date(snapshot.get("train_updated"), now.tzinfo) if page == "fahrplan" else now
     canvas.text(20, 450, "Stand: " + (updated.strftime("%H:%M") if updated else "–"), 18)
+    if page == "fahrplan" and (field := snapshot.get("train_footer")):
+        value = field["value"]
+        if field["unit"] and value != "–":
+            value += " " + field["unit"]
+        label = clean(field["label"], "")
+        if font(18).getlength(label + ": " + value) > 360:
+            while label and font(18).getlength(label + "…: " + value) > 360:
+                label = label[:-1]
+            label = label + "…" if label else ""
+        canvas.centered_text(400, 450, (label + ": " if label else "") + value)
     if page != "fahrplan" and snapshot.get("warnings"):
         canvas.text(605, 450, "Hinweis", 18, True)
     label = f"{snapshot['battery']:.0f} %" if snapshot.get("battery") is not None else "– %"

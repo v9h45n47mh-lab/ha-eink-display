@@ -18,19 +18,22 @@
       "metric": "temperature",
       "entity": "",
       "label": "Temperatur",
-      "decimals": 1
+      "decimals": 1,
+      "train_footer": false
     },
     {
       "metric": "humidity",
       "entity": "",
       "label": "Luftfeuchte",
-      "decimals": 0
+      "decimals": 0,
+      "train_footer": false
     },
     {
       "metric": "wind_speed",
       "entity": "",
       "label": "Wind",
-      "decimals": 1
+      "decimals": 1,
+      "train_footer": false
     }
   ],
   "alternative_page": "wetter",

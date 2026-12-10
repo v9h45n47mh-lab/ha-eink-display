@@ -163,3 +163,28 @@ test('duplicate starts are blocked locally; separate exception plan remains inde
   assert.ok([...saved.weekly_schedule,...saved.exception_schedule].every(row=>!Object.hasOwn(row,'end')));
  }finally{dom.window.close();}
 });
+
+test('one weather value can be marked for the train footer and follows its field',async()=>{
+ const {dom,element,root,calls}=await setup();try{
+  const selected=()=>Array.from(element.draft.weather_fields).filter(f=>f.train_footer);
+  nav(root,'weather');assert.equal(selected().length,0);
+  root.querySelector('[data-action="weather-train-footer"][data-index="0"]').click();
+  assert.equal(selected()[0].label,'Temperatur');
+  root.querySelector('[data-action="weather-train-footer"][data-index="1"]').click();
+  assert.equal(selected().length,1);assert.equal(selected()[0].label,'Luftfeuchte');
+  root.querySelector('[data-action="move-weather"][data-index="1"][data-direction="-1"]').click();
+  assert.ok(element.draft.weather_fields[0].train_footer);
+  root.querySelector('[data-action="edit-weather"][data-index="0"]').click();
+  root.querySelector('#weather-label').value='Gartenfeuchte';root.querySelector('[data-action="commit-editor"]').click();
+  assert.equal(selected()[0].label,'Gartenfeuchte');
+  nav(root,'train');await element.action('train-preview');
+  assert.equal(calls.find(c=>c.path.endsWith('train_preview')).data.weather_fields[0].train_footer,true);
+  assert.ok(!calls.some(c=>c.path.endsWith('/settings')));
+  await element.action('save');assert.ok(calls.find(c=>c.path.endsWith('/settings')).data.weather_fields[0].train_footer);
+  nav(root,'weather');root.querySelector('[data-action="weather-train-footer"][data-index="0"]').click();
+  assert.equal(selected().length,0);
+  root.querySelector('[data-action="weather-train-footer"][data-index="0"]').click();
+  root.querySelector('[data-action="delete-weather"][data-index="0"]').click();
+  assert.equal(selected().length,0);
+ }finally{dom.window.close();}
+});

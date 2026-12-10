@@ -196,6 +196,20 @@ class DisplayRuntime:
             else:
                 data["trains"] = state.attributes.get("display_trips", [])
                 data["train_updated"] = state.attributes.get("last_success")
+            field = next(
+                (f for f in self.settings["weather_fields"] if f.get("train_footer")), None
+            )
+            if field:
+                entity = self.settings["weather_entity"]
+                state = self.hass.states.get(entity) if entity and not field["entity"] else None
+                weather = (
+                    {"state": state.state, "attributes": dict(state.attributes)} if state else {}
+                )
+                values, warnings = observations(
+                    {"weather_fields": [field]}, weather, self.hass.states
+                )
+                data["train_footer"] = values[0]
+                data["warnings"].extend(warnings)
         elif page == "wetter":
             entity = self.settings["weather_entity"]
             state = self.hass.states.get(entity) if entity else None

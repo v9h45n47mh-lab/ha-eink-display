@@ -1,6 +1,7 @@
 """Build documentation previews using fictitious appointments and sample values."""
 
 import sys
+from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -10,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from custom_components.eink_display.const import DEFAULTS  # noqa: E402
 from custom_components.eink_display.renderer import render  # noqa: E402
+from custom_components.eink_display.weather import observations  # noqa: E402
 
 now = datetime(2026, 12, 9, 13, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 snapshot = {
@@ -72,6 +74,12 @@ for page in ("fahrplan", "wetter"):
     data = {**snapshot, "page": page}
     settings = DEFAULTS
     (output / (page + ".png")).write_bytes(render(data, settings))
+footer_settings = deepcopy(DEFAULTS)
+footer_settings["weather_fields"][0].update(label="Außen", train_footer=True)
+footer_values, _ = observations(footer_settings, snapshot["weather"], {})
+(output / "fahrplan-wetter.png").write_bytes(
+    render({**snapshot, "page": "fahrplan", "train_footer": footer_values[0]}, footer_settings)
+)
 station = {
     **snapshot,
     "page": "wetter",

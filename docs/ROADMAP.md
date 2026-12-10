@@ -1,3 +1,12 @@
+# In Version 0.6.0 umgesetzt
+
+- Optional genau ein Wettermesswert in der Mitte der Fahrplan-Fußzeile, mit Beschriftung, Wert und Einheit.
+- Auswahl direkt unter Wetter → Messwerte und Reihenfolge; eine neue Markierung ersetzt die bisherige. Keine Auswahl lässt die Mitte leer.
+- Bearbeiten und Verschieben behält die Auswahl; Löschen des Messwerts entfernt sie.
+- Wetterstation-Sensoren und Wetterattribute verwenden dieselbe Quelle, Einheit und Nachkommastellen wie auf der Wetterseite. Kein Wechsel der Quelle bei Ausfall.
+- Aktualisierung im Fahrplan-Bildtakt ohne zusätzliche Wetteranbieter-/Vorhersageabrufe; fehlender Wert als „–“. Stand bleibt VRN-Abrufzeit, Akku rechts; Display aus bleibt weiß.
+- Bestehende Konfigurationen bleiben ohne Markierung, Empfängerfirmware ab 0.3.0 bleibt kompatibel.
+
 # In Version 0.5.0 umgesetzt
 
 - Zeitintervall-Editor mit ausschließlich Startzeit; Ende automatisch aus dem nächsten Start am selben Wochentag, zuletzt bis 24:00.
