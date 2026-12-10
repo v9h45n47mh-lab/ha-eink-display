@@ -105,6 +105,13 @@ def validate(value, *, migrate=False):
         raise ValueError("Einstellungen müssen ein Objekt sein.")
     if migrate:
         value = migrate_options(value)
+    # Accept stored options and drafts from versions through 0.6.0 without
+    # mutating them. The current condition no longer belongs to the station page.
+    value = deepcopy(value)
+    if "weather_forecast_days" in value:
+        days = value.pop("weather_forecast_days")
+        value.setdefault("weather_forecast_hours", days)
+    value.pop("weather_show_condition", None)
     if set(value) - set(DEFAULTS):
         raise ValueError("Unbekannte Einstellung.")
     data = {**deepcopy(DEFAULTS), **deepcopy(value)}

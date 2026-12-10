@@ -21,7 +21,7 @@ def station_settings():
         {
             "page": "wetter",
             "schedule_enabled": False,
-            "weather_forecast_days": 0,
+            "weather_forecast_hours": 0,
             "weather_fields": [
                 {
                     "metric": "temperature",
@@ -79,8 +79,8 @@ async def test_weather_mixed_forecast_cache_and_disabled(runtime, hass, now):
     assert a["weather"]["forecast"] == b["weather"]["forecast"]
     assert a["weather_fields"][0]["value"] == "8,4"
     assert a["weather_fields"][1]["value"] == "73"
-    assert len(calls) == 1
-    runtime.settings["weather_forecast_days"] = 0
+    assert calls == [{"entity_id": "weather.house", "type": "hourly"}]
+    runtime.settings["weather_forecast_hours"] = 0
     await runtime.snapshot(now + timedelta(hours=1), "wetter")
     assert len(calls) == 1
 
@@ -95,8 +95,8 @@ async def test_invalid_sensor_values_are_not_numbers(value, runtime, hass, now):
 @pytest.mark.parametrize(
     "change",
     [
-        {"weather_forecast_days": 4},
-        {"weather_forecast_days": True},
+        {"weather_forecast_hours": 4},
+        {"weather_forecast_hours": True},
         {"weather_layout": "html"},
         {"weather_title": " "},
         {"weather_fields": []},
@@ -118,9 +118,9 @@ def test_invalid_new_settings_rejected(change):
 
 
 @pytest.mark.parametrize("layout", ["hero", "grid"])
-@pytest.mark.parametrize("forecast_days", [0, 3])
-def test_six_weather_values_fit_body(layout, forecast_days, now):
-    settings = validate({"weather_layout": layout, "weather_forecast_days": forecast_days})
+@pytest.mark.parametrize("forecast_hours", [0, 3])
+def test_six_weather_values_fit_body(layout, forecast_hours, now):
+    settings = validate({"weather_layout": layout, "weather_forecast_hours": forecast_hours})
     fields = [{"label": "Messwert " + str(i), "value": "1234,56", "unit": "hPa"} for i in range(6)]
     snapshot = {
         "page": "wetter",
@@ -141,7 +141,7 @@ def test_six_weather_values_fit_body(layout, forecast_days, now):
     values = [call for call in calls if str(call[2]).startswith("1234")]
     assert len(values) == 6
     assert all(
-        20 <= x < 780 and y + size < (299 if forecast_days else 438) for x, y, _, size in values
+        20 <= x < 780 and y + size < (299 if forecast_hours else 438) for x, y, _, size in values
     )
 
 
@@ -284,7 +284,7 @@ async def test_preview_isolated_and_telemetry_authorized(runtime, hass):
 async def test_malformed_forecast_keeps_station_and_rotation(runtime, hass, now):
     runtime.settings = station_settings()
     runtime.settings.update(
-        weather_entity="weather.house", weather_forecast_days=3, train_entity=""
+        weather_entity="weather.house", weather_forecast_hours=3, train_entity=""
     )
     hass.states.async_set("sensor.outside", "8", {"unit_of_measurement": "°C"})
     hass.states.async_set("weather.house", "sunny", {"temperature": 9})
@@ -298,6 +298,6 @@ async def test_malformed_forecast_keeps_station_and_rotation(runtime, hass, now)
     snapshot = await runtime.snapshot(now, "wetter")
     assert snapshot["weather"]["forecast"] == []
     assert snapshot["weather_fields"][0]["value"] == "8,0"
-    assert any("Tagesvorhersage" in warning for warning in snapshot["warnings"])
+    assert any("Stundenvorhersage" in warning for warning in snapshot["warnings"])
     assert render(snapshot, runtime.settings)
     runtime.settings["weather_entity"] = ""

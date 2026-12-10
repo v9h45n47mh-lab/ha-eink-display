@@ -215,12 +215,12 @@ class DisplayRuntime:
             state = self.hass.states.get(entity) if entity else None
             if state:
                 data["weather"] = {"state": state.state, "attributes": dict(state.attributes)}
-            if self.settings["weather_forecast_days"] and state:
+            if self.settings["weather_forecast_hours"] and state:
                 cached = self.cache.get("weather")
                 if not cached or cached[0] <= now.timestamp():
                     try:
                         response = await self.service(
-                            "weather", "get_forecasts", {"entity_id": entity, "type": "daily"}
+                            "weather", "get_forecasts", {"entity_id": entity, "type": "hourly"}
                         )
                         forecasts = response.get(entity, {}).get("forecast", [])
                         if not isinstance(forecasts, list):
@@ -234,7 +234,7 @@ class DisplayRuntime:
                         cached = (
                             now.timestamp() + 300,
                             [],
-                            "Tagesvorhersage nicht verfügbar; aktuelle Wetterwerte werden angezeigt.",
+                            "Stundenvorhersage nicht verfügbar; aktuelle Wetterwerte werden angezeigt.",
                         )
                     self.cache["weather"] = cached
                 data["weather"]["forecast"] = cached[1]

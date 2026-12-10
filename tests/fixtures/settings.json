@@ -11,8 +11,6 @@
   "weather_entity": "",
   "weather_title": "Wetter zuhause",
   "weather_layout": "hero",
-  "weather_forecast_days": 3,
-  "weather_show_condition": true,
   "weather_fields": [
     {
       "metric": "temperature",
@@ -61,5 +59,6 @@
     }
   ],
   "exception_calendar": "",
-  "exception_schedule": []
+  "exception_schedule": [],
+  "weather_forecast_hours": 3
 }

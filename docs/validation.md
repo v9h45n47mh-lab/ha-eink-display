@@ -1,12 +1,12 @@
-# Prüfprotokoll 0.6.0
+# Prüfprotokoll 0.7.0
 
 Stand: 10. Dezember 2026.
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| Python 3.14 / Home Assistant 2026.12.1 | 134 Tests bestanden |
-| JavaScript-Oberfläche, Node 24 / jsdom 31.0.1 | 10 Tests bestanden |
-| Chromium, 390/1100 px, hell/dunkel | 4 Kombinationen: nur Startzeit im Editor, berechnete Bereiche nach Hinzufügen und Sortieren, Alternative, ein Kalender, Aus-Intervall, Wetter-/Fahrplaneditor mit Vorschau, Auswahl eines Wettermesswerts für den Fahrplan, Akkuquelle und Speichern ohne Endzeiten; kein horizontaler Überlauf |
+| Python 3.14 / Home Assistant 2026.12.1 | 173 Tests bestanden |
+| JavaScript-Oberfläche, Node 24 / jsdom 31.0.1 | 11 Tests bestanden |
+| Chromium, 390/1100 px, hell/dunkel | 4 Kombinationen: nur Startzeit im Editor, berechnete Bereiche nach Hinzufügen und Sortieren, Alternative, ein Kalender, Aus-Intervall, Wetter-/Fahrplaneditor mit Vorschau, Auswahl eines Wettermesswerts für den Fahrplan, Vorhersagestunden ohne Zustandsschalter, Akkuquelle und Speichern ohne Endzeiten; kein horizontaler Überlauf |
 | Unverändertes HA UI Kit 1.18.1 | unverändert aus 0.3.0 übernommen |
 | Python-Imports, Ruff und JavaScript-Syntax | bestanden |
 | Separater HA-Start mit Custom Integration (0.5.0) | Konfigurationseintrag geladen |
@@ -36,3 +36,5 @@ Neu in 0.4.2: 108 Python-Tests erneut erfolgreich. Die tatsächlich gezeichneten
 Neu in 0.5.0: Startpunkte ergeben pro Wochentag und Plan eigene Bereiche. Geprüft sind Hinzufügen, Ändern und Löschen des nächsten Starts, letzter Abschnitt bis 24:00, tatsächlicher Start um 23:59, Standardanzeige vor dem ersten Start ohne Übernahme vom Vortag sowie unabhängig berechnete Kalenderausnahmen. Schema-4-Migration entfernt manuelle Endzeiten ohne Veränderung der Originaldaten und weist auf die geänderten Bereiche hin. Doppelte Starts am selben Tag werden abgelehnt; gleiche Zeiten an getrennten Tagen oder in getrennten Plänen bleiben erlaubt. DOM-Tests prüfen die sofortige Bereichsanzeige und Ablehnung doppelter Startzeiten beim Kopieren; gespeicherte Entwürfe enthalten ausschließlich Startzeiten.
 
 Neu in 0.6.0: 134 Python-Tests und 10 DOM-Tests erfolgreich. Die Auswahl ist optional und eindeutig; ältere Messwertkonfigurationen bleiben ohne Auswahl. Geprüft sind Sensor- und Wetterattributquellen, Quelleneinheiten, Nachkommastellen, Nullwerte, negative Werte und Ausfälle ohne Quellenwechsel oder Vorhersageabruf. Der Messwert folgt dem Fahrplan-Bildintervall; Display aus liest und zeichnet ihn nicht. Renderingtests prüfen Zentrierung, Begrenzung auf die Mitte, Kürzung langer Beschriftungen bei erhaltenem Wert sowie unveränderte VRN-Standzeit und Akkuanzeige. Die Oberfläche prüft Auswahlwechsel, Abwählen, Bearbeiten, Verschieben, Löschen, Vorschauentwurf und Speichern. Der Browsertest deckt die Auswahl und Persistenz in allen vier Größen-/Farbkombinationen ab.
+
+Neu in 0.7.0: 173 Python-Tests und 11 DOM-Tests erfolgreich. Die Wetterseite ruft Stundenvorhersagen ab und zeigt die nächsten drei Stunden mit Symbol, Uhrzeit und Temperatur. Geprüft sind Sortierung, doppelte/ungültige/vergangene Einträge, Stundenwechsel bei wiederverwendetem Cache, Mitternacht und beide Zeitumstellungen. Alte Tagesanzahlen werden ohne Mutation der Originaldaten übernommen, ausgeschaltete Vorhersagen bleiben aus, neue Stundenwerte haben Vorrang. Ein Anbieter ohne Stundenvorhersagen ersetzt keine Stationswerte und löst keinen Tagesabruf aus. Renderingtests prüfen die entfernte Zustandszeile, ausgeblendete Tages-Tiefstwerte, die drei Symbole innerhalb ihrer Bildbereiche, Stunden-/Temperaturtexte sowie Stand und Akku. Aktualisierte native Wettervorschauen wurden visuell geprüft. Chromium prüft den Stundeneditor, Vorschau, Persistenz und Layout in 390/1100 px jeweils hell/dunkel mit den aktualisierten Vorschauen. Empfängerfirmware unverändert; kein neuer physischer Gerätetest.

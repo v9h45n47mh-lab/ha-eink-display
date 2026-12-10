@@ -27,11 +27,9 @@ def validate_weather(data):
         raise ValueError("Wettertitel: 1 bis 80 Zeichen.")
     if data["weather_layout"] not in ("hero", "grid"):
         raise ValueError("Unbekanntes Wetterlayout.")
-    if type(data["weather_show_condition"]) is not bool:
-        raise ValueError("Wetterzustand anzeigen muss ein Schalter sein.")
-    days = data["weather_forecast_days"]
-    if type(days) is not int or days not in range(4):
-        raise ValueError("Vorhersage: 0 bis 3 Tage.")
+    hours = data["weather_forecast_hours"]
+    if type(hours) is not int or hours not in range(4):
+        raise ValueError("Vorhersage: 0 bis 3 Stunden.")
     fields = data["weather_fields"]
     if not isinstance(fields, list) or not 1 <= len(fields) <= 6:
         raise ValueError("Bitte einen bis sechs Wettermesswerte konfigurieren.")

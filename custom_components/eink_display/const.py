@@ -1,7 +1,7 @@
 """Constants for E-Ink Display Manager."""
 
 DOMAIN = "eink_display"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 NAME = "E-Ink Display Manager"
 PAGES = {
     "fahrplan": "Fahrplan",
@@ -21,8 +21,7 @@ DEFAULTS = {
     "weather_entity": "",
     "weather_title": "Wetter zuhause",
     "weather_layout": "hero",
-    "weather_forecast_days": 3,
-    "weather_show_condition": True,
+    "weather_forecast_hours": 3,
     "weather_fields": [
         {
             "metric": "temperature",

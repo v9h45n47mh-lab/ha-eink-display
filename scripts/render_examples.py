@@ -55,15 +55,14 @@ snapshot = {
         },
         "forecast": [
             {
-                "datetime": f"2026-12-{day:02d}T12:00:00+01:00",
-                "temperature": high,
-                "templow": low,
+                "datetime": f"2026-12-09T{hour:02d}:00:00+01:00",
+                "temperature": temperature,
                 "condition": cond,
             }
-            for day, high, low, cond in [
-                (9, 8, 2, "partlycloudy"),
-                (10, 6, 1, "rainy"),
-                (11, 5, 0, "sunny"),
+            for hour, temperature, cond in [
+                (14, 8.2, "partlycloudy"),
+                (15, 7.6, "rainy"),
+                (16, 7.1, "sunny"),
             ]
         ],
     },

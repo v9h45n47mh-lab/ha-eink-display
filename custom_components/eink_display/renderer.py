@@ -9,27 +9,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from .weather import observations
+from .weather_icons import draw_weather_icon
 
 WIDTH, HEIGHT = 800, 480
 FONTS = Path(__file__).parent / "fonts"
-CONDITIONS = {
-    "clear-night": "Klare Nacht",
-    "cloudy": "Bewölkt",
-    "exceptional": "Ungewöhnliches Wetter",
-    "fog": "Nebel",
-    "hail": "Hagel",
-    "lightning": "Gewitter",
-    "lightning-rainy": "Gewitterregen",
-    "partlycloudy": "Leicht bewölkt",
-    "pouring": "Starkregen",
-    "rainy": "Regen",
-    "snowy": "Schnee",
-    "snowy-rainy": "Schneeregen",
-    "sunny": "Sonnig",
-    "windy": "Windig",
-    "windy-variant": "Windig / bewölkt",
-}
-WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
 
 @lru_cache(maxsize=64)
@@ -276,17 +259,28 @@ def render_trains(c, snapshot, settings):
         c.text(20, 412, f"+ {len(trains) - limit} weitere Verbindungen", 18)
 
 
+def upcoming_hours(forecast, now, hours):
+    """Select unique future timestamps inside the requested elapsed-hour window."""
+    start = now.timestamp()
+    end = start + hours * 3600
+    result = {}
+    for item in forecast if isinstance(forecast, list) else []:
+        if not isinstance(item, dict):
+            continue
+        when = parse_date(item.get("datetime"), now.tzinfo)
+        if when and start < when.timestamp() <= end:
+            result.setdefault(when.timestamp(), (when, item))
+    return [result[key] for key in sorted(result)[:hours]]
+
+
 def render_weather(c, snapshot, settings):
     weather = snapshot.get("weather") or {}
     fields = snapshot.get("weather_fields")
     if fields is None:
         fields, _ = observations(settings, weather, {})
-    show_forecast = settings["weather_forecast_days"] > 0
+    hours = settings["weather_forecast_hours"]
+    show_forecast = hours > 0
     top, bottom = 78, 286 if show_forecast else 424
-    condition = weather.get("state")
-    if settings["weather_show_condition"] and condition not in (None, "unavailable", "unknown"):
-        c.text(20, top, CONDITIONS.get(condition, condition), 26, True, 760)
-        top += 42
 
     # Always fit the selected fields before the forecast/footer; no resizing of the PNG.
     def tile(x, y, width, height, item, large=False):
@@ -326,30 +320,26 @@ def render_weather(c, snapshot, settings):
     if not show_forecast:
         return
     c.rule(299)
-    forecast = [item for item in weather.get("forecast", []) if isinstance(item, dict)]
+    forecast = upcoming_hours(weather.get("forecast"), snapshot["now"], hours)
     if not forecast:
-        c.text(20, 330, "Keine Tagesvorhersage verfügbar", 24, width=760)
+        c.text(20, 330, "Keine Stundenvorhersage verfügbar", 24, width=760)
         return
-    days = settings["weather_forecast_days"]
     unit = weather.get("attributes", {}).get("temperature_unit", "°C")
-    for i, item in enumerate(forecast[:days]):
-        width = 768 // days
+    for i, (when, item) in enumerate(forecast):
+        width = 760 // hours
         x = 20 + i * width
-        day = parse_date(item.get("datetime"), snapshot["now"].tzinfo)
-        label = f"{WEEKDAYS[day.weekday()]} {day:%d.%m.}" if day else "–"
-        c.text(x, 314, label, 22, True, width - 12)
+        center = x + width // 2
+        draw_weather_icon(c.draw, center - 32, 305, item.get("condition"))
+        c.centered_text(center, 373, when.strftime("%H:%M"), 22, width - 12)
+        temperature = number(item.get("temperature")) + " " + unit
+        size = 26
+        while size > 18 and font(size, True).getlength(temperature) > width - 12:
+            size -= 2
         c.text(
-            x,
-            351,
-            number(item.get("temperature")) + " / " + number(item.get("templow")) + " " + unit,
-            25,
+            center - font(size, True).getlength(temperature) / 2,
+            404,
+            temperature,
+            size,
             True,
             width - 12,
-        )
-        c.text(
-            x,
-            395,
-            CONDITIONS.get(item.get("condition"), clean(item.get("condition"))),
-            19,
-            width=width - 12,
         )

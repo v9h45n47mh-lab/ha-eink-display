@@ -30,6 +30,23 @@ async function setup() {
 function change(dom,node,value){node.value=value;node.dispatchEvent(new dom.window.Event('input',{bubbles:true,composed:true}));}
 function nav(root,tab){root.querySelector(`[data-action="navigate"][data-page="${tab}"]`).click();}
 
+test('hourly forecast control persists without a current condition toggle',async()=>{
+ const {dom,element,root,calls}=await setup();try{
+  nav(root,'weather');
+  assert.equal(root.querySelector('#weather_forecast_hours').value,'3');
+  assert.equal(root.querySelector('#weather_forecast_days'),null);
+  assert.equal(root.querySelector('[data-action="weather-condition"]'),null);
+  change(dom,root.querySelector('#weather_forecast_hours'),'2');
+  await element.action('weather-preview');
+  assert.equal(calls.find(c=>c.path.endsWith('/weather_preview')).data.weather_forecast_hours,2);
+  await element.action('save');
+  const saved=calls.find(c=>c.path.endsWith('/settings')).data;
+  assert.equal(saved.weather_forecast_hours,2);
+  assert.ok(!Object.hasOwn(saved,'weather_show_condition'));
+  assert.ok(!Object.hasOwn(saved,'weather_forecast_days'));
+ }finally{dom.window.close();}
+});
+
 test('navigation only exposes overview, plan, train and weather; setup stays in settings',async()=>{
  const {dom,root}=await setup();try{
   assert.ok(root.querySelector('#preview').src.startsWith('data:image/png;base64,'));

@@ -1,6 +1,6 @@
 import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, weekdayPicker, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
 
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const pages = {fahrplan:'Fahrplan', wetter:'Wetter', off:'Display aus'};
 const metrics = {temperature:'Temperatur',apparent_temperature:'Gefühlt',humidity:'Luftfeuchte',wind_speed:'Wind',wind_gust_speed:'Windböen',wind_bearing:'Windrichtung',pressure:'Luftdruck',precipitation:'Regen',uv_index:'UV-Index',illuminance:'Helligkeit',custom:'Eigener Messwert'};
 const weekdays = ['Mo','Di','Mi','Do','Fr','Sa','So'];
@@ -183,10 +183,9 @@ class EinkDisplayPanel extends HTMLElement {
     return section({id:'weather-page',title:'Wetterseite gestalten',content:
       this.input('weather_title','Seitentitel','text',{maxLength:80}) +
       this.select('weather_layout','Layout',[{value:'hero',label:'Erster Messwert groß'},{value:'grid',label:'Gleichmäßiges Raster'}]) +
-      this.entitySelect('weather_entity','Wetterzustand und Vorhersage (optional)','weather') +
-      this.input('weather_forecast_days','Vorhersagetage (0 = aus)','number',{min:0,max:3,step:1}) +
-      row({title:'Wetterzustand anzeigen',trailing:toggle({label:'Wetterzustand anzeigen',action:'weather-condition',checked:s.weather_show_condition,iconOnly:true})}) +
-      '<p class="hint">Deine Wetterstation kann alle aktuellen Werte liefern, auch ohne Wetter-Entität. Die Vorhersage benötigt eine Wetter-Entität mit Tagesvorhersagen. Messeinheiten werden aus der jeweiligen Quelle übernommen.</p>'}) +
+      this.entitySelect('weather_entity','Wetter-Entität für Vorhersage / Messwerte (optional)','weather') +
+      this.input('weather_forecast_hours','Vorhersagestunden (0 = aus)','number',{min:0,max:3,step:1}) +
+      '<p class="hint">Deine Wetterstation kann alle aktuellen Messwerte liefern, auch ohne Wetter-Entität. Unten erscheinen die nächsten Stunden mit Wettersymbol, Uhrzeit und Temperatur aus einer Wetter-Entität mit Stundenvorhersagen. Messeinheiten werden aus der jeweiligen Quelle übernommen.</p>'}) +
       section({id:'weather-fields',title:'Messwerte und Reihenfolge',content:
         '<p class="hint">Im Fahrplan anzeigen: Einen Messwert für die Mitte der Fahrplan-Fußzeile markieren. Eine neue Auswahl ersetzt die bisherige; ohne Markierung bleibt die Mitte leer.</p>'+
         s.weather_fields.map((f,index)=>row({title:f.label,description:(f.entity||'Aus Wetter-Entität')+' · '+f.decimals+' Nachkommastellen',trailing:
@@ -290,7 +289,6 @@ class EinkDisplayPanel extends HTMLElement {
     if(action==='schedule-toggle') {this.draft.schedule_enabled=checked;this.render();return;}
     if(action==='train-platforms'){this.draft.train_show_platforms=checked;this.dirty();return;}
     if(action==='train-messages'){this.draft.train_show_messages=checked;this.dirty();return;}
-    if(action==='weather-condition') {this.draft.weather_show_condition=checked;this.dirty();return;}
     if(action==='weather-train-footer') {this.draft.weather_fields.forEach((field,index)=>field.train_footer=checked&&index===Number(data.index));this.render();return;}
     if(action==='add-weather') return this.openWeather();
     if(action==='edit-weather') return this.openWeather(Number(data.index));

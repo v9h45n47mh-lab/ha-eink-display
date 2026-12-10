@@ -60,6 +60,10 @@ try{
   assert.match(await page.locator('#weekly-content').textContent(),/12:00–24:00/);
   await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/schedule-${width}-${dark?'dark':'light'}.png`,fullPage:true});
   await page.getByRole('button',{name:'Wetter',exact:true}).click();
+  assert.equal(await page.locator('[data-action="weather-condition"]').count(),0);
+  assert.equal(await page.locator('#weather_forecast_days').count(),0);
+  assert.equal(await page.getByLabel('Vorhersagestunden (0 = aus)',{exact:true}).inputValue(),'3');
+  await page.locator('#weather_forecast_hours').fill('2');
   await page.locator('#weather_title').fill('Wetterstation Garten');
   await page.locator('#weather_layout').selectOption('grid');
   await page.getByRole('button',{name:'Messwert bearbeiten',exact:true}).first().click();
@@ -87,6 +91,7 @@ try{
   assert.ok(saved.weekly_schedule.every(row=>!Object.hasOwn(row,'end')));
   assert.equal(saved.weekly_schedule[0].interval,60);assert.equal(saved.weekly_schedule[0].page,'fahrplan');assert.equal(saved.weekly_schedule[0].alternative_page,'wetter');
   assert.equal(saved.exception_calendar,'calendar.schulfreie_tage');assert.equal(saved.train_title,'Schulweg');assert.equal(saved.train_max_connections,2);assert.equal(saved.battery_entity,'sensor.eink_battery');
+  assert.equal(saved.weather_forecast_hours,2);assert.ok(!Object.hasOwn(saved,'weather_show_condition'));
   assert.equal(saved.weather_fields[0].entity,'sensor.station_temperature');assert.equal(saved.weather_fields[0].train_footer,true);assert.equal(saved.weather_layout,'grid');assert.equal(saved.exception_schedule[0].page,'off');assert.deepEqual(errors,[]);await page.close();
  }
  console.log('Train/weather editors, interval alternatives, sorting, one calendar, off and battery source; Chromium: 4 viewport/theme combinations, modules, dialogs, calendar rule, persistence and overflow checks passed.');

@@ -1,3 +1,12 @@
+# In Version 0.7.0 umgesetzt
+
+- Wettervorschau unten für die nächsten drei Stunden: je Spalte Wettersymbol, lokale Uhrzeit und Temperatur.
+- Stundendaten über die konfigurierte Wetter-Entität; Sortierung und Filterung bei jeder Bilderzeugung, auch bei gecachten Daten.
+- Der aktuelle Wetterzustand wie „Bewölkt“ oberhalb der Stationsmesswerte und der zugehörige Schalter entfallen.
+- Vorhersagestunden von 0 bis 3 einstellbar. Vorhandene Tagesanzahlen werden automatisch übernommen; 0 bleibt aus.
+- Ohne Stundendaten ausdrücklicher Hinweis im Vorhersagebereich; Stationsmesswerte bleiben sichtbar, keine Tagesdaten als Ersatz.
+- Symbole lokal als Schwarzweißgrafik gezeichnet; Empfängerfirmware ab 0.3.0 bleibt kompatibel.
+
 # In Version 0.6.0 umgesetzt
 
 - Optional genau ein Wettermesswert in der Mitte der Fahrplan-Fußzeile, mit Beschriftung, Wert und Einheit.
