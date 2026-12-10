@@ -1,3 +1,8 @@
+# In Version 0.8.2 umgesetzt
+
+- Kachelwerte starten mit 28 px. Zu breite Texte werden pro Kachel automatisch kleiner, bis 18 px; kurze Werte bleiben unverändert.
+- Sehr lange Texte werden anschließend umgebrochen und bei Platzmangel gekürzt.
+
 # In Version 0.8.1 umgesetzt
 
 - Auto-Symbol zusätzlich im Kacheleditor wählbar.

@@ -1,10 +1,10 @@
-# Prüfprotokoll 0.8.1
+# Prüfprotokoll 0.8.2
 
 Stand: 10. Dezember 2026.
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| Python 3.14 / Home Assistant 2026.12.1 | 207 Tests bestanden |
+| Python 3.14 / Home Assistant 2026.12.1 | 208 Tests bestanden |
 | JavaScript-Oberfläche, Node 24 / jsdom 31.0.1 | 15 Tests bestanden |
 | Chromium, 390/1100 px, hell/dunkel | 4 Kombinationen: Wetter ohne Vorhersageoptionen, eigener Dashboardreiter, PV-Kachel mit Symbol und Quelle, Sechs-Kachel-Grenze, Sortieren, Vorschau und Speichern; bestehende Zeitplan-, Fahrplan- und Akkuabläufe; kein horizontaler Überlauf |
 | Unverändertes HA UI Kit 1.18.1 | unverändert aus 0.3.0 übernommen |
@@ -44,3 +44,6 @@ Neu in 0.8.0: 193 Python- und 14 DOM-Tests erfolgreich. Migration entfernt Vorhe
 
 
 Neu in 0.8.1: 207 Python- und 15 DOM-Tests erfolgreich. Alle Kachelwerte verwenden dieselbe Schriftgröße, lange Werte bleiben innerhalb der Kacheln; Titel und Kachelnamen werden nicht gezeichnet. Essensauswahl geprüft vor/ab 13 Uhr, um Mitternacht, bei Jahreswechsel und Zeitumstellung, für aktuelle und ältere Essensplanerdaten sowie fehlende morgige Gerichte. Eine aktive Essenskachel wird auch bei täglichem Bildintervall um 13 Uhr neu erzeugt. Durchsuchbare Datenquellen prüfen Name/Entitäts-ID, Groß-/Kleinschreibung, Tastaturauswahl, keine Treffer, Abbruch, Persistenz und Ablehnung unbestätigten Suchtexts. Chromium prüft Filter und Auswahl in vier Breiten-/Theme-Kombinationen. Native 800×480-Kachelansicht und mobile Quellenfilter visuell kontrolliert. Zusätzliches Auto-Symbol auf Begrenzung geprüft und im Kacheleditor auswählbar. Kein physischer Gerätetest.
+
+
+Neu in 0.8.2: 208 Python-Tests erfolgreich. Überbreite Kachelwerte werden mit der größtmöglichen passenden Schrift zwischen 18 und 28 px einzeilig gesetzt; kurze Werte bleiben bei 28 px. Sehr lange Inhalte werden ab 18 px umgebrochen und innerhalb der Kachel gekürzt. Geprüft sind unterschiedliche Werte in derselben Anzeige, Einheiten, exakte Breitenbegrenzung sowie 0–6 Kacheln. Native Vorschau visuell geprüft. Kein physischer Gerätetest.

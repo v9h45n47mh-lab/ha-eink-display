@@ -11,7 +11,13 @@ from PIL import Image, ImageChops
 
 from custom_components.eink_display.const import DEFAULTS, PAGES
 from custom_components.eink_display.dashboard import ICONS, dashboard_values
-from custom_components.eink_display.renderer import DASHBOARD_VALUE_SIZE, Canvas, font, render
+from custom_components.eink_display.renderer import (
+    DASHBOARD_MIN_VALUE_SIZE,
+    DASHBOARD_VALUE_SIZE,
+    Canvas,
+    font,
+    render,
+)
 from custom_components.eink_display.select import PageSelect
 from custom_components.eink_display.settings import validate
 from custom_components.eink_display.tile_icons import draw_tile_icon
@@ -283,7 +289,10 @@ def test_one_to_six_tiles_fit_display_and_long_values_wrap(count, now):
     assert image.size == (800, 480) and image.mode == "1"
     assert not any(value in ("Dashboard", "Spülmaschinendienst") for _, _, value, _, _ in calls)
     if count:
-        assert {size for _, y, _, size, _ in calls if y < 438} == {DASHBOARD_VALUE_SIZE}
+        assert all(
+            DASHBOARD_MIN_VALUE_SIZE <= size <= DASHBOARD_VALUE_SIZE
+            for _, y, _, size, _ in calls if y < 438
+        )
     for x, y, text, size, bold in calls:
         assert x >= 20 and x + font(size, bold).getlength(text) <= 781
         assert y + size < 480
@@ -310,6 +319,20 @@ def test_meal_name_uses_both_available_lines_with_six_tiles(now):
         if 20 <= call.args[0] < 265 and 124 <= call.args[1] < 217
     ]
     assert " ".join(first_tile_lines) == title
+
+
+def test_only_overwide_values_shrink_and_keep_units_on_one_line(now):
+    texts = ["5,6 °C", "Nicht verfügbar", "123456,78 kWh", "Maximilian", "Offen", "2,3 kW"]
+    tiles = [{"label": "", "icon": "info", "value": text, "unit": ""} for text in texts]
+    with patch.object(Canvas, "text") as drawn:
+        render({"page": "wetter", "now": now, "dashboard_tiles": tiles}, validate({}))
+    values = [call.args for call in drawn.call_args_list if call.args[1] < 438]
+    assert [args[2] for args in values] == texts
+    assert values[0][3] == values[3][3] == values[4][3] == values[5][3] == DASHBOARD_VALUE_SIZE
+    for args in values[1:3]:
+        assert DASHBOARD_MIN_VALUE_SIZE <= args[3] < DASHBOARD_VALUE_SIZE
+        assert font(args[3], True).getlength(args[2]) <= 229
+        assert font(args[3] + 1, True).getlength(args[2]) > 229
 
 
 @pytest.mark.parametrize("storage", ["entries", "days"])

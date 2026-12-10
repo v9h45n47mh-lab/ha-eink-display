@@ -2,7 +2,7 @@
 
 Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan und Dashboard werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
 
-**Version 0.8.1 – Dashboard ohne Überschrift und Kachelbeschriftungen.** Jede Kachel zeigt nur ein Symbol und darunter den Wert in einheitlicher Schriftgröße. Die Essenskachel zeigt vor 13 Uhr das heutige Gericht und ab 13 Uhr das morgige. Datenquellen lassen sich direkt im Auswahlfeld nach Name oder Entitäts-ID filtern. Ein Auto-Symbol steht zusätzlich zur Auswahl. Aktuelle Wettermesswerte, Essen, Spülmaschinendienst, PV-/Energiewerte sowie Fenster- und Schlosszustände können kombiniert werden. Es gibt keine Wettervorhersage mehr. Lokale Oberfläche mit HA UI Kit 1.18.1, geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware ab 0.3.0 bleibt kompatibel; kein erneutes Flashen nötig. Details: [Prüfprotokoll](docs/validation.md).
+**Version 0.8.2 – Dashboard ohne Überschrift und Kachelbeschriftungen.** Jede Kachel zeigt nur ein Symbol und darunter den Wert mit einheitlicher Ausgangsgröße; zu breite Texte werden automatisch kleiner. Die Essenskachel zeigt vor 13 Uhr das heutige Gericht und ab 13 Uhr das morgige. Datenquellen lassen sich direkt im Auswahlfeld nach Name oder Entitäts-ID filtern. Ein Auto-Symbol steht zusätzlich zur Auswahl. Aktuelle Wettermesswerte, Essen, Spülmaschinendienst, PV-/Energiewerte sowie Fenster- und Schlosszustände können kombiniert werden. Es gibt keine Wettervorhersage mehr. Lokale Oberfläche mit HA UI Kit 1.18.1, geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware ab 0.3.0 bleibt kompatibel; kein erneutes Flashen nötig. Details: [Prüfprotokoll](docs/validation.md).
 
 ![Fahrplan mit Beispieldaten](docs/previews/fahrplan.png)
 
@@ -29,7 +29,7 @@ Optional unter **Wetter → Messwerte und Reihenfolge** bei einem Wert **„… 
 ## Dashboard konfigurieren
 
 1. Im Reiter **Wetter** die vorhandenen Stationssensoren zuordnen. Optional kann eine `weather.*`-Entität aktuelle Attribute liefern. Es werden keine Vorhersagen abgerufen und keine Zustände wie „Bewölkt“ daraus angezeigt.
-2. Im Reiter **Dashboard** bis zu sechs Kacheln festlegen. Namen dienen nur zur Zuordnung in der Konfiguration; auf dem Display erscheinen ausschließlich Symbole und Werte in fester Schriftgröße (28 px). Datum, Stand und Akku stehen in der Fußzeile. Die Reihenfolge läuft auf dem Display von links nach rechts, dann in die nächste Zeile. Mit dem Stift bearbeiten, mit den Pfeilen verschieben oder löschen.
+2. Im Reiter **Dashboard** bis zu sechs Kacheln festlegen. Namen dienen nur zur Zuordnung in der Konfiguration; auf dem Display erscheinen ausschließlich Symbole und Werte mit 28 px Ausgangsgröße, bei zu breiten Werten schrittweise kleiner bis 18 px. Datum, Stand und Akku stehen in der Fußzeile. Die Reihenfolge läuft auf dem Display von links nach rechts, dann in die nächste Zeile. Mit dem Stift bearbeiten, mit den Pfeilen verschieben oder löschen.
 3. **Kachel hinzufügen** und Kachelart, Namen für die Konfiguration und Symbol wählen. In Datenquellenfelder tippen, nach Anzeigename oder Entitäts-ID filtern und einen Treffer anklicken oder mit Pfeiltasten und Enter auswählen:
 
 | Kachelart | Quelle und Darstellung |
@@ -44,7 +44,7 @@ Optional unter **Wetter → Messwerte und Reihenfolge** bei einem Wert **„… 
 4. Bei PV-/Energie- und Entitätskacheln optional ein Attribut (auch als Pfad wie `power.value`), eine Einheit und 0–2 Nachkommastellen wählen. Eine Einheitenangabe ändert nur den Text, sie rechnet den Wert nicht um. Die Kacheln zeigen ausschließlich Daten und führen keine Gerätebefehle aus.
 5. **Vorschau erzeugen** prüft den Entwurf mit aktuellen HA-Daten, ohne die gespeicherte Anzeige zu ändern. Nach Änderungen die Vorschau erneut erzeugen. Danach **Änderungen speichern** und im Zeitplan **Dashboard** als Haupt- oder alternative Ansicht wählen.
 
-Essen und Spülmaschinendienst sind vorbelegt. Bis zu sechs Wettermesswerte können weiterhin unter **Wetter** gepflegt werden; insgesamt passen bis zu sechs ausgewählte Kacheln auf das Dashboard. Für eine reine Wetteranzeige können die anderen Kacheln entfernt werden. Lange Texte werden umgebrochen und bei Bedarf gekürzt; die Schriftgröße bleibt dabei unverändert.
+Essen und Spülmaschinendienst sind vorbelegt. Bis zu sechs Wettermesswerte können weiterhin unter **Wetter** gepflegt werden; insgesamt passen bis zu sechs ausgewählte Kacheln auf das Dashboard. Für eine reine Wetteranzeige können die anderen Kacheln entfernt werden. Zu breite Werte werden zunächst passend verkleinert. Ab 18 px werden längere Texte umgebrochen und bei Bedarf gekürzt. Kurze Werte behalten ihre ursprüngliche Größe.
 
 Wettermesswerte unterstützen Temperatur, gefühlte Temperatur, Luftfeuchte, Wind, Böen, Windrichtung, Luftdruck, Regen, UV-Index, Helligkeit und eigene numerische Messwerte. Für Regen, Helligkeit und eigene Werte muss ein Sensor gewählt werden. Mehrere Felder derselben Messgröße sind möglich. Sensorwerte behalten ihre Einheit; es wird nichts automatisch umgerechnet. Ein ausgefallener Sensor erscheint als **–** bzw. **Nicht verfügbar**, mit Hinweis im Manager. Ein fehlendes Gericht erscheint als **Nicht geplant**. Es wird nicht stillschweigend auf eine andere Datenquelle gewechselt.
 
@@ -72,7 +72,7 @@ Das E1001 braucht weiterhin eine Gerätefirmware, die WLAN und das Panel ansteue
 5. Einmal installieren. Beim Umstieg von einer bisherigen Firmware am einfachsten **per USB**. Für eine drahtlose Erstinstallation muss das OTA-Passwort noch zu der derzeit auf dem Display installierten Firmware passen; danach gilt das Passwort aus der neuen Datei.
 6. Im Manager prüfen, ob **Display zuletzt verbunden** und anschließend **Bild vom Gerät bestätigt** erscheinen.
 
-Inhalte, Schriftgröße, Seiten und Zeitplan werden anschließend ausschließlich in Home Assistant geändert. Bei Änderungen der HA-Serveradresse, des Geräteschlüssels oder neuen Gerätefunktionen muss die Empfängerkonfiguration angepasst werden. Die Empfängerfirmware ab 0.3.0 meldet den Akkustand und verwendet die unten beschriebene Tastenbelegung. Für 0.8.1 ist kein weiteres Firmwareupdate nötig. Mit älterer Firmware kann für die Akkuanzeige ein vorhandener HA-Sensor gewählt werden; für die neue Tastenbelegung ist weiterhin ein Firmwareupdate nötig.
+Inhalte, Schriftgröße, Seiten und Zeitplan werden anschließend ausschließlich in Home Assistant geändert. Bei Änderungen der HA-Serveradresse, des Geräteschlüssels oder neuen Gerätefunktionen muss die Empfängerkonfiguration angepasst werden. Die Empfängerfirmware ab 0.3.0 meldet den Akkustand und verwendet die unten beschriebene Tastenbelegung. Für 0.8.2 ist kein weiteres Firmwareupdate nötig. Mit älterer Firmware kann für die Akkuanzeige ein vorhandener HA-Sensor gewählt werden; für die neue Tastenbelegung ist weiterhin ein Firmwareupdate nötig.
 
 Die YAML-Datei enthält einen nur für dieses Display gültigen Zugriffsschlüssel, eine ESPHome-API-Verschlüsselung und ein OTA-Passwort. Nicht öffentlich hochladen. Für die HA-Bilder ist kein weitreichendes Home-Assistant-Zugriffstoken erforderlich. Die Geräteendpunkte akzeptieren ausschließlich den passenden `X-Eink-Key`-Header.
 
@@ -159,9 +159,9 @@ Eine Architekturübersicht und das kleine Geräteprotokoll stehen in [docs/archi
 
 Die Änderungen stehen im [Releaseumfang](docs/ROADMAP.md). Weitere Ansichten sind noch nicht definiert.
 
-### Update auf 0.8.1
+### Update auf 0.8.2
 
-In HACS auf **0.8.1** aktualisieren und Home Assistant neu starten. Die bisherige Wetteransicht heißt nun **Dashboard**. Bestehende Zeitpläne und Tastenansichten bleiben zugeordnet; interne Seitenschlüssel bleiben kompatibel. Falls eigene Automationen die Auswahloption `Wetter` an `select.select_option` senden, diese auf `Dashboard` ändern.
+In HACS auf **0.8.2** aktualisieren und Home Assistant neu starten. Die bisherige Wetteransicht heißt nun **Dashboard**. Bestehende Zeitpläne und Tastenansichten bleiben zugeordnet; interne Seitenschlüssel bleiben kompatibel. Falls eigene Automationen die Auswahloption `Wetter` an `select.select_option` senden, diese auf `Dashboard` ändern.
 
 Vorhersage-, Layout- und Seitentiteloptionen entfallen. Die Essenskachel wechselt um 13 Uhr auch bei längerem Bildintervall automatisch auf morgen; um Mitternacht gilt wieder das heutige Gericht. Bei Display aus bleibt die Anzeige leer. Alle bestehenden Stationssensoren und die optionale Fahrplan-Fußzeile bleiben erhalten. Die ersten bis zu vier Wettermesswerte werden als Kacheln übernommen, ergänzt um **Essen heute** und **Spülmaschinendienst**. Weitere vorhandene Wettermesswerte bleiben unter Wetter verfügbar und können unter Dashboard ausgewählt werden. Mit Empfängerfirmware ab 0.3.0 ist kein Flashen nötig.
 

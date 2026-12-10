@@ -12,6 +12,7 @@ from .tile_icons import draw_tile_icon
 
 WIDTH, HEIGHT = 800, 480
 DASHBOARD_VALUE_SIZE = 28
+DASHBOARD_MIN_VALUE_SIZE = 18
 FONTS = Path(__file__).parent / "fonts"
 
 
@@ -283,6 +284,8 @@ def render_dashboard(c, snapshot):
         available = height - 116
         size = DASHBOARD_VALUE_SIZE
         text_width = width - 16
+        while size > DASHBOARD_MIN_VALUE_SIZE and font(size, True).getlength(value) > text_width:
+            size -= 1
         max_lines = max(1, (available + 4) // (size + 4))
         lines = c.lines(value, text_width, size, True)
         for i, line in enumerate(lines[:max_lines]):

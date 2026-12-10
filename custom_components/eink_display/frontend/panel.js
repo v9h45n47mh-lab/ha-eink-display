@@ -1,6 +1,6 @@
 import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, combobox, weekdayPicker, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
 
-const VERSION = '0.8.1';
+const VERSION = '0.8.2';
 const pages = {fahrplan:'Fahrplan', wetter:'Dashboard', off:'Display aus'};
 const metrics = {temperature:'Temperatur',apparent_temperature:'Gefühlt',humidity:'Luftfeuchte',wind_speed:'Wind',wind_gust_speed:'Windböen',wind_bearing:'Windrichtung',pressure:'Luftdruck',precipitation:'Regen',uv_index:'UV-Index',illuminance:'Helligkeit',custom:'Eigener Messwert'};
 const tileKinds = {weather:'Wettermesswert',meal:'Essen heute / morgen',dishwasher:'Spülmaschinendienst',energy:'PV / Energie',entity:'Entitätswert / Hausstatus',text:'Eigener Text'};
@@ -235,7 +235,7 @@ class EinkDisplayPanel extends HTMLElement {
   dashboardContent() {
     const tiles=this.draft.dashboard_tiles;
     return section({id:'dashboard-page',title:'Dashboard gestalten',content:
-      '<p class="hint">Bis zu sechs Kacheln mit Symbol und Wert in gleicher Schriftgröße, ohne Überschrift oder Kachelbeschriftungen. Die Liste bestimmt die Reihenfolge auf dem Display: von links nach rechts, dann die nächste Zeile. Wetterquellen bearbeitest du im Reiter Wetter.</p>'})+
+      '<p class="hint">Bis zu sechs Kacheln mit Symbol und Wert, ohne Überschrift oder Kachelbeschriftungen. Werte starten gleich groß; zu breite Texte werden automatisch verkleinert. Die Liste bestimmt die Reihenfolge auf dem Display: von links nach rechts, dann die nächste Zeile. Wetterquellen bearbeitest du im Reiter Wetter.</p>'})+
       section({id:'dashboard-tiles',title:tiles.length+' / 6 Kacheln',content:
         tiles.map((tile,index)=>row({title:this.tileLabel(tile),description:tileKinds[tile.kind]+(tile.entity?' · '+tile.entity:tile.kind==='meal'?' · Essensplaner automatisch':''),trailing:
           iconButton({icon:'edit',label:'Kachel bearbeiten',action:'edit-tile',data:{index}})+
