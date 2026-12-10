@@ -1,3 +1,12 @@
+# In Version 0.8.0 umgesetzt
+
+- Dashboard ersetzt die Wetteransicht; keine Wettervorhersage oder aktuelle Zustandszeile.
+- Bis zu sechs Kacheln mit lokal gezeichnetem Symbol und Wert darunter, adaptives Raster und Textumbruch.
+- Eigener Dashboardreiter für Kachelauswahl, Beschriftung, Symbol, Quellen, Reihenfolge und Vorschau; Wetterreiter bleibt für aktuelle Messwerte.
+- Heutiges Essen aus dem Essensplaner und Spülmaschinendienst vorbelegt.
+- PV-/Energiewerte, Sensorattribute, Fenster-/Tür-/Schlosszustände und eigener Text wählbar.
+- Bestehende Stationsquellen, Fahrplan-Fußzeile, Zeitpläne und Geräteprotokoll bleiben kompatibel; keine neue Firmware nötig.
+
 # In Version 0.7.0 umgesetzt
 
 - Wettervorschau unten für die nächsten drei Stunden: je Spalte Wettersymbol, lokale Uhrzeit und Temperatur.

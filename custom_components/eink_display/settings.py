@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 from .const import DEFAULTS, PAGES
+from .dashboard import normalize_dashboard, validate_dashboard
 from .schedule import migrate_windows, validate_plan
 from .weather import validate_weather
 
@@ -105,13 +106,7 @@ def validate(value, *, migrate=False):
         raise ValueError("Einstellungen müssen ein Objekt sein.")
     if migrate:
         value = migrate_options(value)
-    # Accept stored options and drafts from versions through 0.6.0 without
-    # mutating them. The current condition no longer belongs to the station page.
-    value = deepcopy(value)
-    if "weather_forecast_days" in value:
-        days = value.pop("weather_forecast_days")
-        value.setdefault("weather_forecast_hours", days)
-    value.pop("weather_show_condition", None)
+    value = normalize_dashboard(value)
     if set(value) - set(DEFAULTS):
         raise ValueError("Unbekannte Einstellung.")
     data = {**deepcopy(DEFAULTS), **deepcopy(value)}
@@ -193,6 +188,7 @@ def validate(value, *, migrate=False):
         data["weekly_schedule"] = migrate_windows(data, windows(data["fast_windows"]))
     validate_plan(data)
     validate_weather(data)
+    validate_dashboard(data)
     return data
 
 

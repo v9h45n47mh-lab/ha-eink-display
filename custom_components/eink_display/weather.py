@@ -20,27 +20,25 @@ METRICS = {
 
 
 def validate_weather(data):
-    if (
-        not isinstance(data["weather_title"], str)
-        or not 1 <= len(data["weather_title"].strip()) <= 80
-    ):
-        raise ValueError("Wettertitel: 1 bis 80 Zeichen.")
-    if data["weather_layout"] not in ("hero", "grid"):
-        raise ValueError("Unbekanntes Wetterlayout.")
-    hours = data["weather_forecast_hours"]
-    if type(hours) is not int or hours not in range(4):
-        raise ValueError("Vorhersage: 0 bis 3 Stunden.")
     fields = data["weather_fields"]
-    if not isinstance(fields, list) or not 1 <= len(fields) <= 6:
-        raise ValueError("Bitte einen bis sechs Wettermesswerte konfigurieren.")
+    if not isinstance(fields, list) or len(fields) > 6:
+        raise ValueError("Bitte höchstens sechs Wettermesswerte konfigurieren.")
+    ids = set()
     for field in fields:
-        required = {"metric", "entity", "label", "decimals"}
+        required = {"id", "metric", "entity", "label", "decimals"}
         if (
             not isinstance(field, dict)
             or not required <= set(field)
             or set(field) - required - {"train_footer"}
         ):
             raise ValueError("Ungültiger Wettermesswert.")
+        if (
+            not isinstance(field["id"], str)
+            or not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", field["id"])
+            or field["id"] in ids
+        ):
+            raise ValueError("Wettermesswerte benötigen eindeutige Kennungen.")
+        ids.add(field["id"])
         field.setdefault("train_footer", False)
         if type(field["train_footer"]) is not bool:
             raise ValueError("Im Fahrplan anzeigen muss ein Schalter sein.")

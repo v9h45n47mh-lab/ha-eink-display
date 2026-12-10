@@ -7,7 +7,6 @@ from unittest.mock import patch
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-from homeassistant.core import SupportsResponse
 from PIL import Image
 
 from custom_components.eink_display.const import DEFAULTS, DOMAIN
@@ -17,11 +16,10 @@ from custom_components.eink_display.settings import validate
 
 
 def station_settings():
-    return validate(
+    settings = validate(
         {
             "page": "wetter",
             "schedule_enabled": False,
-            "weather_forecast_hours": 0,
             "weather_fields": [
                 {
                     "metric": "temperature",
@@ -39,6 +37,9 @@ def station_settings():
         }
     )
 
+    settings["dashboard_tiles"] = [t for t in settings["dashboard_tiles"] if t["kind"] == "weather"]
+    return settings
+
 
 async def test_station_only_units_zero_and_unavailable(runtime, hass, now):
     runtime.settings = station_settings()
@@ -46,60 +47,47 @@ async def test_station_only_units_zero_and_unavailable(runtime, hass, now):
     hass.states.async_set("sensor.rain", "0", {"unit_of_measurement": "mm"})
     with patch.object(runtime, "service", side_effect=AssertionError("No weather provider needed")):
         snapshot = await runtime.snapshot(now, "wetter")
-    assert snapshot["weather_fields"] == [
-        {"label": "Außen", "value": "45,5", "unit": "°F"},
-        {"label": "Regen heute", "value": "0,00", "unit": "mm"},
+    assert snapshot["dashboard_tiles"] == [
+        {"label": "Außen", "value": "45,5", "unit": "°F", "icon": "temperature"},
+        {"label": "Regen heute", "value": "0,00", "unit": "mm", "icon": "rain"},
     ]
     assert all(warning.startswith("Akku:") for warning in snapshot["warnings"])
     hass.states.async_set("weather.house", "sunny", {"temperature": 99})
     runtime.settings["weather_entity"] = "weather.house"
     hass.states.async_set("sensor.outside", "unavailable")
     snapshot = await runtime.snapshot(now, "wetter")
-    assert snapshot["weather_fields"][0]["value"] == "–"  # Never silently change source.
+    assert snapshot["dashboard_tiles"][0]["value"] == "–"  # Never silently change source.
     assert any("sensor.outside" in warning for warning in snapshot["warnings"])
-    assert snapshot["weather_fields"][1]["value"] == "0,00"
+    assert snapshot["dashboard_tiles"][1]["value"] == "0,00"
 
 
-async def test_weather_mixed_forecast_cache_and_disabled(runtime, hass, now):
-    runtime.settings = validate({"weather_entity": "weather.house"})
+async def test_weather_mixed_sources_never_request_forecasts(runtime, hass, now):
+    runtime.settings = validate({"weather_entity": "weather.house", "weather_forecast_hours": 3})
     runtime.settings["weather_fields"][0]["entity"] = "sensor.outside"
     hass.states.async_set("sensor.outside", "8.4", {"unit_of_measurement": "°C"})
     hass.states.async_set("weather.house", "sunny", {"temperature": 99, "humidity": 73})
-    calls = []
-
-    async def forecasts(call):
-        calls.append(call.data)
-        return {"weather.house": {"forecast": [{"datetime": now.isoformat(), "temperature": 10}]}}
-
-    hass.services.async_register(
-        "weather", "get_forecasts", forecasts, supports_response=SupportsResponse.ONLY
-    )
-    a = await runtime.snapshot(now, "wetter")
-    b = await runtime.snapshot(now + timedelta(minutes=5), "wetter")
-    assert a["weather"]["forecast"] == b["weather"]["forecast"]
-    assert a["weather_fields"][0]["value"] == "8,4"
-    assert a["weather_fields"][1]["value"] == "73"
-    assert calls == [{"entity_id": "weather.house", "type": "hourly"}]
-    runtime.settings["weather_forecast_hours"] = 0
-    await runtime.snapshot(now + timedelta(hours=1), "wetter")
-    assert len(calls) == 1
+    with patch.object(runtime, "service", side_effect=AssertionError("No forecasts")) as service:
+        a = await runtime.snapshot(now, "wetter")
+        hass.states.async_set("sensor.outside", "9.1", {"unit_of_measurement": "°C"})
+        b = await runtime.snapshot(now + timedelta(minutes=5), "wetter")
+    service.assert_not_called()
+    assert a["dashboard_tiles"][0]["value"] == "8,4"
+    assert b["dashboard_tiles"][0]["value"] == "9,1"
+    assert a["dashboard_tiles"][1]["value"] == "73"
+    assert "weather_forecast_hours" not in runtime.settings
 
 
 @pytest.mark.parametrize("value", ["nan", "inf", "-inf", "unknown", "abc"])
 async def test_invalid_sensor_values_are_not_numbers(value, runtime, hass, now):
     runtime.settings = station_settings()
     hass.states.async_set("sensor.outside", value)
-    assert (await runtime.snapshot(now, "wetter"))["weather_fields"][0]["value"] == "–"
+    assert (await runtime.snapshot(now, "wetter"))["dashboard_tiles"][0]["value"] == "–"
 
 
 @pytest.mark.parametrize(
     "change",
     [
-        {"weather_forecast_hours": 4},
-        {"weather_forecast_hours": True},
-        {"weather_layout": "html"},
-        {"weather_title": " "},
-        {"weather_fields": []},
+        {"dashboard_title": " "},
         {"weather_fields": DEFAULTS["weather_fields"] * 3},
         {"weather_fields": [{"metric": "custom", "entity": "", "label": "X", "decimals": 0}]},
         {
@@ -117,17 +105,13 @@ def test_invalid_new_settings_rejected(change):
         validate(change)
 
 
-@pytest.mark.parametrize("layout", ["hero", "grid"])
-@pytest.mark.parametrize("forecast_hours", [0, 3])
-def test_six_weather_values_fit_body(layout, forecast_hours, now):
-    settings = validate({"weather_layout": layout, "weather_forecast_hours": forecast_hours})
-    fields = [{"label": "Messwert " + str(i), "value": "1234,56", "unit": "hPa"} for i in range(6)]
-    snapshot = {
-        "page": "wetter",
-        "now": now,
-        "weather_fields": fields,
-        "weather": {"state": "sunny"},
-    }
+def test_six_weather_values_fit_body(now):
+    settings = validate({})
+    tiles = [
+        {"label": "Messwert " + str(i), "value": "1234,56", "unit": "hPa", "icon": "pressure"}
+        for i in range(6)
+    ]
+    snapshot = {"page": "wetter", "now": now, "dashboard_tiles": tiles}
     calls = []
     original = Canvas.text
 
@@ -140,9 +124,7 @@ def test_six_weather_values_fit_body(layout, forecast_hours, now):
     assert Image.open(BytesIO(png)).mode == "1"
     values = [call for call in calls if str(call[2]).startswith("1234")]
     assert len(values) == 6
-    assert all(
-        20 <= x < 780 and y + size < (299 if forecast_hours else 438) for x, y, _, size in values
-    )
+    assert all(20 <= x < 780 and y + size < 438 for x, y, _, size in values)
 
 
 def test_off_is_fully_white_and_revision_independent_of_footer(now):
@@ -252,7 +234,7 @@ async def test_preview_isolated_and_telemetry_authorized(runtime, hass):
 
         app.router.add_route("*", view.url, handler)
     async with TestClient(TestServer(app)) as client:
-        url = "/api/eink_display/manage/display-one/weather_preview"
+        url = "/api/eink_display/manage/display-one/dashboard_preview"
         assert (await client.post(url, json=station_settings())).status == 403
         response = await client.post(url, json=station_settings(), headers={"Test-Admin": "yes"})
         assert response.status == 200 and (await response.json())["preview"]
@@ -279,25 +261,3 @@ async def test_preview_isolated_and_telemetry_authorized(runtime, hass):
         with patch.object(Canvas, "text", record):
             await runtime.ensure(force=True)
         assert any(x > 700 and y == 450 and value == "89 %" for x, y, value in text)
-
-
-async def test_malformed_forecast_keeps_station_and_rotation(runtime, hass, now):
-    runtime.settings = station_settings()
-    runtime.settings.update(
-        weather_entity="weather.house", weather_forecast_hours=3, train_entity=""
-    )
-    hass.states.async_set("sensor.outside", "8", {"unit_of_measurement": "°C"})
-    hass.states.async_set("weather.house", "sunny", {"temperature": 9})
-
-    async def malformed(call):
-        return {"weather.house": {"forecast": None}}
-
-    hass.services.async_register(
-        "weather", "get_forecasts", malformed, supports_response=SupportsResponse.ONLY
-    )
-    snapshot = await runtime.snapshot(now, "wetter")
-    assert snapshot["weather"]["forecast"] == []
-    assert snapshot["weather_fields"][0]["value"] == "8,0"
-    assert any("Stundenvorhersage" in warning for warning in snapshot["warnings"])
-    assert render(snapshot, runtime.settings)
-    runtime.settings["weather_entity"] = ""

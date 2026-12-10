@@ -9,29 +9,88 @@
   "train_show_messages": true,
   "battery_entity": "",
   "weather_entity": "",
-  "weather_title": "Wetter zuhause",
-  "weather_layout": "hero",
+  "dashboard_title": "Dashboard",
+  "dashboard_tiles": [
+    {
+      "kind": "weather",
+      "weather_id": "weather-1",
+      "entity": "",
+      "attribute": "",
+      "value": "",
+      "label": "",
+      "icon": "",
+      "unit": "",
+      "decimals": 1
+    },
+    {
+      "kind": "weather",
+      "weather_id": "weather-2",
+      "entity": "",
+      "attribute": "",
+      "value": "",
+      "label": "",
+      "icon": "",
+      "unit": "",
+      "decimals": 1
+    },
+    {
+      "kind": "weather",
+      "weather_id": "weather-3",
+      "entity": "",
+      "attribute": "",
+      "value": "",
+      "label": "",
+      "icon": "",
+      "unit": "",
+      "decimals": 1
+    },
+    {
+      "kind": "meal",
+      "label": "Essen heute",
+      "icon": "meal",
+      "entity": "",
+      "weather_id": "",
+      "attribute": "",
+      "value": "",
+      "unit": "",
+      "decimals": 1
+    },
+    {
+      "kind": "dishwasher",
+      "label": "Spülmaschinendienst",
+      "icon": "dishwasher",
+      "entity": "input_select.spuelmaschine_dienst",
+      "weather_id": "",
+      "attribute": "",
+      "value": "",
+      "unit": "",
+      "decimals": 1
+    }
+  ],
   "weather_fields": [
     {
       "metric": "temperature",
       "entity": "",
       "label": "Temperatur",
       "decimals": 1,
-      "train_footer": false
+      "train_footer": false,
+      "id": "weather-1"
     },
     {
       "metric": "humidity",
       "entity": "",
       "label": "Luftfeuchte",
       "decimals": 0,
-      "train_footer": false
+      "train_footer": false,
+      "id": "weather-2"
     },
     {
       "metric": "wind_speed",
       "entity": "",
       "label": "Wind",
       "decimals": 1,
-      "train_footer": false
+      "train_footer": false,
+      "id": "weather-3"
     }
   ],
   "alternative_page": "wetter",
@@ -59,6 +118,5 @@
     }
   ],
   "exception_calendar": "",
-  "exception_schedule": [],
-  "weather_forecast_hours": 3
+  "exception_schedule": []
 }

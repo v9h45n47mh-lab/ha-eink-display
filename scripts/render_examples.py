@@ -53,23 +53,11 @@ snapshot = {
             "wind_speed": 11,
             "wind_speed_unit": "km/h",
         },
-        "forecast": [
-            {
-                "datetime": f"2026-12-09T{hour:02d}:00:00+01:00",
-                "temperature": temperature,
-                "condition": cond,
-            }
-            for hour, temperature, cond in [
-                (14, 8.2, "partlycloudy"),
-                (15, 7.6, "rainy"),
-                (16, 7.1, "sunny"),
-            ]
-        ],
     },
 }
 output = ROOT / "docs" / "previews"
 output.mkdir(parents=True, exist_ok=True)
-for page in ("fahrplan", "wetter"):
+for page in ("fahrplan",):
     data = {**snapshot, "page": page}
     settings = DEFAULTS
     (output / (page + ".png")).write_bytes(render(data, settings))
@@ -79,19 +67,19 @@ footer_values, _ = observations(footer_settings, snapshot["weather"], {})
 (output / "fahrplan-wetter.png").write_bytes(
     render({**snapshot, "page": "fahrplan", "train_footer": footer_values[0]}, footer_settings)
 )
-station = {
-    **snapshot,
-    "page": "wetter",
-    "weather_fields": [
-        {"label": "Außen", "value": "7,5", "unit": "°C"},
-        {"label": "Luftfeuchte", "value": "74", "unit": "%"},
-        {"label": "Wind", "value": "11,0", "unit": "km/h"},
-        {"label": "Windböen", "value": "22,0", "unit": "km/h"},
-        {"label": "Regen heute", "value": "0,4", "unit": "mm"},
-        {"label": "Luftdruck", "value": "1013", "unit": "hPa"},
-    ],
-}
-(output / "wetterstation.png").write_bytes(
-    render(station, {**DEFAULTS, "weather_layout": "grid", "weather_title": "Wetterstation Garten"})
-)
+tiles = [
+    {"label": "Temperatur", "value": "5,6", "unit": "°C", "icon": "temperature"},
+    {"label": "Wind", "value": "5,5", "unit": "km/h", "icon": "wind"},
+    {"label": "PV-Leistung", "value": "2,3", "unit": "kW", "icon": "solar"},
+    {"label": "Essen heute", "value": "Spaghetti mit Tomatensauce", "unit": "", "icon": "meal"},
+    {"label": "Spülmaschinendienst", "value": "Maximilian", "unit": "", "icon": "dishwasher"},
+    {"label": "Küchenfenster", "value": "Geschlossen", "unit": "", "icon": "window"},
+]
+(output / "dashboard.png").write_bytes(render({**snapshot, "page": "wetter", "dashboard_tiles": tiles}, DEFAULTS))
+weather_tiles = [
+    {"label": "Temperatur", "value": "5,6", "unit": "°C", "icon": "temperature"},
+    {"label": "Wind", "value": "5,5", "unit": "km/h", "icon": "wind"},
+    {"label": "Helligkeit", "value": "5,1", "unit": "lx", "icon": "brightness"},
+]
+(output / "dashboard-wetter.png").write_bytes(render({**snapshot, "page": "wetter", "dashboard_tiles": weather_tiles}, DEFAULTS))
 print(output)

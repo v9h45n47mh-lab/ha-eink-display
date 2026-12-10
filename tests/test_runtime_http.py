@@ -30,7 +30,7 @@ async def test_weather_failure_keeps_current_observation(runtime, hass, now):
     hass.states.async_set("weather.house", "rainy", {"temperature": 5})
     runtime.settings = {**runtime.settings, "weather_entity": "weather.house"}
     data = await runtime.snapshot(now, "wetter")
-    assert data["weather"]["attributes"]["temperature"] == 5
+    assert data["dashboard_tiles"][0]["value"] == "5,0"
     assert data["warnings"]
 
 
@@ -105,7 +105,7 @@ async def test_stop_removes_timer(runtime):
 
 
 async def test_reconfigure_changes_page(runtime):
-    runtime.entry.options = {**runtime.settings, "page": "wetter", "weather_title": "Neue Seite"}
+    runtime.entry.options = {**runtime.settings, "page": "wetter", "dashboard_title": "Neue Seite"}
     await runtime.reconfigure()
     assert runtime.page == "wetter"
     assert runtime.revision

@@ -1,19 +1,19 @@
 # E-Ink Display Manager
 
-Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan und Wetter werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
+Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan und Dashboard werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
 
-**Version 0.7.0 – Wettervorschau für die nächsten drei Stunden.** Unten stehen je Stunde Wettersymbol, lokale Uhrzeit und Temperatur. Oben erscheinen nur die konfigurierten Messwerte, ohne Wetterzustand wie „Bewölkt“. Alternative Ansicht je Zeitintervall, sortierbarer Wochenplan, Fahrplan- und Wettereditor bleiben enthalten. Lokale Oberfläche mit HA UI Kit 1.18.1. Geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware aus 0.3.0 bleibt unverändert und kann weiterverwendet werden. Details: [Prüfprotokoll](docs/validation.md).
+**Version 0.8.0 – Dashboard mit bis zu sechs frei konfigurierbaren Kacheln.** Jede Kachel zeigt ein Symbol und darunter den Wert. Aktuelle Wettermesswerte, heutiges Essen, Spülmaschinendienst, PV-/Energiewerte sowie Fenster- und Schlosszustände können kombiniert werden. Es gibt keine Wettervorhersage mehr. Lokale Oberfläche mit HA UI Kit 1.18.1, geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware ab 0.3.0 bleibt kompatibel; kein erneutes Flashen nötig. Details: [Prüfprotokoll](docs/validation.md).
 
 ![Fahrplan mit Beispieldaten](docs/previews/fahrplan.png)
 
-Weitere Vorschauen: [Wetter](docs/previews/wetter.png), [Wetterstation](docs/previews/wetterstation.png).
+Weitere Vorschauen: [Dashboard](docs/previews/dashboard.png), [Dashboard nur mit Wettermesswerten](docs/previews/dashboard-wetter.png).
 
 ## Bedienung
 
-Nach der Einrichtung erscheint **E-Ink Display Manager** in der Home-Assistant-Seitenleiste. Die **Übersicht** zeigt Vorschau, aktiven Inhalt und aktive Zeitregel. Im Reiter **Zeitplan** legst du Intervalle fest. Unter **Fahrplan** und **Wetter** gestaltest du die beiden Seiten; hinter dem **Zahnrad** liegen Akkuquelle, Tasten-Rückkehrzeit und „Display einmalig verbinden“. Die Oberfläche verwendet das lokal mitgelieferte HA UI Kit 1.18.1. Pro Display stehen folgende Inhalte bereit:
+Nach der Einrichtung erscheint **E-Ink Display Manager** in der Home-Assistant-Seitenleiste. Die **Übersicht** zeigt Vorschau, aktiven Inhalt und aktive Zeitregel. Im Reiter **Zeitplan** legst du Intervalle fest. Unter **Fahrplan** und **Dashboard** gestaltest du die beiden Seiten. Im Reiter **Wetter** konfigurierst du die aktuellen Wettermesswerte; hinter dem **Zahnrad** liegen Akkuquelle, Tasten-Rückkehrzeit und „Display einmalig verbinden“. Die Oberfläche verwendet das lokal mitgelieferte HA UI Kit 1.18.1. Pro Display stehen folgende Inhalte bereit:
 
 - **Fahrplan:** die vorhandene VRN-Schulbahn-Entität. Linie, Abfahrt, Ankunft, Gleise, Verspätung und Ausfall; Bahnhöfe in normaler Schrift, Linie und Abfahrt fett.
-- **Wetter:** bis zu sechs frei zugeordnete `sensor.*`-Messwerte deiner Wetterstation oder Werte einer `weather.*`-Entität; optionale Stundenvorhersage für die nächsten bis zu drei Stunden.
+- **Dashboard:** bis zu sechs Kacheln mit frei wählbarer Quelle, Beschriftung und Symbol. Wetter zeigt ausschließlich aktuelle Messwerte, ohne Vorhersage oder abgeleiteten Wetterzustand.
 - **Display aus:** vollständig weißes Panel, ohne Titel, Uhrzeit oder Batteriestand. Das Gerät bleibt online und wechselt automatisch zum nächsten geplanten Inhalt zurück.
 
 Weitere Einstellungen: Schriftgröße, Zeitfenster und Aktualisierungsintervalle. Die Bildvorschau nutzt die volle Displaybreite. Schriften liegen lokal bei; die Ausgabe ist ein natives 1-Bit-PNG ohne Dithering und ohne nachträgliche Vergrößerung. Das verbessert die Kontrolle über Schrift und Ränder, erhöht aber nicht die physische Auflösung des Panels.
@@ -26,18 +26,29 @@ Optional unter **Wetter → Messwerte und Reihenfolge** bei einem Wert **„… 
 
 ![Fahrplan mit optionalem Wettermesswert und Beispieldaten](docs/previews/fahrplan-wetter.png)
 
-## Wetterseite konfigurieren
+## Dashboard konfigurieren
 
-1. Im Reiter **Wetter** Titel und Layout wählen: **Erster Messwert groß** oder **Gleichmäßiges Raster**.
-2. Optional eine Wetter-Entität mit **Stundenvorhersagen** auswählen. **Vorhersagestunden** bestimmt die nächsten 1–3 Stunden, standardmäßig **3**. Für eine reine Stationsanzeige kann die Wetter-Entität leer bleiben; dann die Vorhersagestunden auf **0** setzen.
-3. Unter **Messwerte und Reihenfolge** mit dem Stift Messgröße, Beschriftung, Sensor und 0–2 Nachkommastellen einstellen. Der Eintrag **Aus Wetter-Entität** verwendet das entsprechende aktuelle Attribut des Wetteranbieters.
-4. Bis zu sechs Felder hinzufügen, entfernen und mit den Pfeilen anordnen. Möglich sind Temperatur, gefühlte Temperatur, Luftfeuchte, Wind, Böen, Windrichtung, Luftdruck, Regen, UV-Index, Helligkeit und eigene numerische Messwerte. Für Regen, Helligkeit und eigene Werte muss ein Sensor gewählt werden. Mehrere Felder derselben Messgröße sind möglich, z. B. Temperatur im Garten und auf der Terrasse.
-5. **Vorschau erzeugen** prüft den Entwurf mit aktuellen HA-Daten. Das verändert weder die gespeicherten Einstellungen noch die gerade angezeigte Karte. Nach Änderungen die Vorschau erneut erzeugen.
-6. **Änderungen speichern**, danach im Zeitplan **Wetter** wählen oder als **alternative Ansicht** im gewünschten Zeitintervall einstellen.
+1. Im Reiter **Wetter** die vorhandenen Stationssensoren zuordnen. Optional kann eine `weather.*`-Entität aktuelle Attribute liefern. Es werden keine Vorhersagen abgerufen und keine Zustände wie „Bewölkt“ daraus angezeigt.
+2. Im neuen Reiter **Dashboard** den Seitentitel und bis zu sechs Kacheln festlegen. Die Reihenfolge läuft auf dem Display von links nach rechts, dann in die nächste Zeile. Mit dem Stift bearbeiten, mit den Pfeilen verschieben oder löschen.
+3. **Kachel hinzufügen** und Kachelart, Beschriftung und Symbol wählen:
 
-Messwerte behalten die Einheit ihres Sensors; es wird nichts automatisch umgerechnet. Wähle zum Beispiel für „Regen heute“ den tatsächlichen Tagesregensensor deiner Station. Sensoren müssen bereits in Home Assistant vorhanden sein. Ein ausgefallener oder nichtnumerischer Sensor erscheint als **–**, mit Hinweis im Manager. Es wird nicht unbemerkt auf einen anderen Anbieter gewechselt. Vorhersagen stammen immer von der optionalen Wetter-Entität, nicht aus den Stationsmesswerten. Vorhersage und aktuelle Werte können deshalb unterschiedliche Quellen oder Einheiten haben.
+| Kachelart | Quelle und Darstellung |
+| --- | --- |
+| Wettermesswert | Ein im Reiter Wetter konfigurierter aktueller Messwert; Symbol und Beschriftung können überschrieben werden. |
+| Essen heute | Heutiges Gericht aus dem Essensplaner. Ohne gewählte Quelle wird ein eindeutig erkannter Wochenplansensor verwendet. Bei mehreren Quellen den richtigen Sensor auswählen. Maßgeblich ist das heutige Datum in der HA-Zeitzone, unabhängig von der im Essensplaner geöffneten Woche. |
+| Spülmaschinendienst | Standardmäßig `input_select.spuelmaschine_dienst`; eine andere Zuständigkeitsquelle ist wählbar. |
+| PV / Energie | Beliebiger numerischer HA-Sensor, etwa PV-Leistung, Tagesertrag, Hausverbrauch, Netzbezug oder Speicherfüllstand. |
+| Entitätswert / Hausstatus | Sensor, Fensterkontakt, Schloss, Tür, Cover oder anderer unterstützter HA-Zustand. Fenster zeigen etwa „Offen“/„Geschlossen“, Schlösser „Verriegelt“/„Entriegelt“. |
+| Eigener Text | Fest eingetragener Wert mit frei gewähltem Symbol. |
 
-![Wetterstation mit fiktiven Beispielwerten](docs/previews/wetterstation.png)
+4. Bei PV-/Energie- und Entitätskacheln optional ein Attribut (auch als Pfad wie `power.value`), eine Einheit und 0–2 Nachkommastellen wählen. Eine Einheitenangabe ändert nur den Text, sie rechnet den Wert nicht um. Die Kacheln zeigen ausschließlich Daten und führen keine Gerätebefehle aus.
+5. **Vorschau erzeugen** prüft den Entwurf mit aktuellen HA-Daten, ohne die gespeicherte Anzeige zu ändern. Nach Änderungen die Vorschau erneut erzeugen. Danach **Änderungen speichern** und im Zeitplan **Dashboard** als Haupt- oder alternative Ansicht wählen.
+
+Essen und Spülmaschinendienst sind vorbelegt. Bis zu sechs Wettermesswerte können weiterhin unter **Wetter** gepflegt werden; insgesamt passen bis zu sechs ausgewählte Kacheln auf das Dashboard. Für eine reine Wetteranzeige können die anderen Kacheln entfernt werden. Lange Texte werden umgebrochen und bei Bedarf gekürzt.
+
+Wettermesswerte unterstützen Temperatur, gefühlte Temperatur, Luftfeuchte, Wind, Böen, Windrichtung, Luftdruck, Regen, UV-Index, Helligkeit und eigene numerische Messwerte. Für Regen, Helligkeit und eigene Werte muss ein Sensor gewählt werden. Mehrere Felder derselben Messgröße sind möglich. Sensorwerte behalten ihre Einheit; es wird nichts automatisch umgerechnet. Ein ausgefallener Sensor erscheint als **–** bzw. **Nicht verfügbar**, mit Hinweis im Manager. Ein fehlendes Gericht erscheint als **Nicht geplant**. Es wird nicht stillschweigend auf eine andere Datenquelle gewechselt.
+
+![Dashboard mit fiktiven Beispielwerten](docs/previews/dashboard.png)
 
 ## Installation über HACS
 
@@ -61,7 +72,7 @@ Das E1001 braucht weiterhin eine Gerätefirmware, die WLAN und das Panel ansteue
 5. Einmal installieren. Beim Umstieg von einer bisherigen Firmware am einfachsten **per USB**. Für eine drahtlose Erstinstallation muss das OTA-Passwort noch zu der derzeit auf dem Display installierten Firmware passen; danach gilt das Passwort aus der neuen Datei.
 6. Im Manager prüfen, ob **Display zuletzt verbunden** und anschließend **Bild vom Gerät bestätigt** erscheinen.
 
-Inhalte, Schriftgröße, Seiten und Zeitplan werden anschließend ausschließlich in Home Assistant geändert. Bei Änderungen der HA-Serveradresse, des Geräteschlüssels oder neuen Gerätefunktionen muss die Empfängerkonfiguration angepasst werden. Die Empfängerfirmware ab 0.3.0 meldet den Akkustand und verwendet die unten beschriebene Tastenbelegung. Für 0.7.0 ist kein weiteres Firmwareupdate nötig. Mit älterer Firmware kann für die Akkuanzeige ein vorhandener HA-Sensor gewählt werden; für die neue Tastenbelegung ist weiterhin ein Firmwareupdate nötig.
+Inhalte, Schriftgröße, Seiten und Zeitplan werden anschließend ausschließlich in Home Assistant geändert. Bei Änderungen der HA-Serveradresse, des Geräteschlüssels oder neuen Gerätefunktionen muss die Empfängerkonfiguration angepasst werden. Die Empfängerfirmware ab 0.3.0 meldet den Akkustand und verwendet die unten beschriebene Tastenbelegung. Für 0.8.0 ist kein weiteres Firmwareupdate nötig. Mit älterer Firmware kann für die Akkuanzeige ein vorhandener HA-Sensor gewählt werden; für die neue Tastenbelegung ist weiterhin ein Firmwareupdate nötig.
 
 Die YAML-Datei enthält einen nur für dieses Display gültigen Zugriffsschlüssel, eine ESPHome-API-Verschlüsselung und ein OTA-Passwort. Nicht öffentlich hochladen. Für die HA-Bilder ist kein weitreichendes Home-Assistant-Zugriffstoken erforderlich. Die Geräteendpunkte akzeptieren ausschließlich den passenden `X-Eink-Key`-Header.
 
@@ -73,15 +84,15 @@ Im Reiter **Zeitplan** ein Intervall bearbeiten oder hinzufügen:
 
 - Einen oder mehrere Wochentage auswählen.
 - Nur die **Startzeit** setzen. Das Ende ist automatisch die nächste Startzeit am selben Wochentag im selben Plan; der letzte Abschnitt endet um **24:00**. Die Übersicht und die Vorschau im Editor zeigen den gesamten Zeitraum. Ein Start um **23:59** gilt tatsächlich erst ab dieser Minute.
-- **Fahrplan**, **Wetter** oder **Display aus** als Hauptansicht auswählen.
-- Optional **Fahrplan** oder **Wetter** als **alternative Ansicht über Tasten** wählen; sie gilt genau für dieses Intervall. Ohne Auswahl haben die weißen Tasten in diesem Intervall keine Funktion.
+- **Fahrplan**, **Dashboard** oder **Display aus** als Hauptansicht auswählen.
+- Optional **Fahrplan** oder **Dashboard** als **alternative Ansicht über Tasten** wählen; sie gilt genau für dieses Intervall. Ohne Auswahl haben die weißen Tasten in diesem Intervall keine Funktion.
 - Aktualisierung in Minuten angeben (1 bis 1440). Bei **Display aus** werden Aktualisierung und alternative Ansicht ausgeblendet: das Panel wird einmal geleert und anschließend bis zum nächsten aktiven Inhalt nicht erneut beschrieben. Auch die grüne Taste und neue Akkudaten erzeugen dann kein neues Bild.
 - Die Pfeile verschieben Intervalle; **Nach Zeit sortieren** ordnet nach erstem Wochentag und Startzeit. Diese Sortierung ändert die Listenansicht, nicht die Ausführungszeit.
 - „Übernehmen“ schließt den Editor; **Änderungen speichern** überträgt den gesamten Entwurf an HA. Reiterwechsel und automatische Vorschauen bewahren ungespeicherte Eingaben.
 
 Eine Startzeit darf am selben Wochentag innerhalb eines Plans nur einmal vorkommen. Vor der ersten Startzeit und an Tagen ohne Eintrag gilt **Standardanzeige / manuelle Anzeige**; bei deaktiviertem Wochenplan gilt sie durchgehend. Soll eine Anzeige enden, füge zur gewünschten Zeit einen neuen Abschnitt hinzu, beispielsweise **17:00 → Display aus**. Am nächsten Tag wird dessen eigener Plan ausgewertet; der letzte Abschnitt des Vortags wird nicht übernommen.
 
-Beispiel: Startzeiten **06:00 Fahrplan**, **08:00 Wetter**, **17:00 Display aus** ergeben **06:00–08:00**, **08:00–17:00** und **17:00–24:00**. Hinzufügen, Ändern und Löschen einer Startzeit passt die angrenzenden Intervalle automatisch an. Bei gemeinsam ausgewählten Tagen kann das Ende je Wochentag unterschiedlich sein; die Übersicht zeigt dann die jeweiligen Tagesgruppen mit ihren Zeiträumen.
+Beispiel: Startzeiten **06:00 Fahrplan**, **08:00 Dashboard**, **17:00 Display aus** ergeben **06:00–08:00**, **08:00–17:00** und **17:00–24:00**. Hinzufügen, Ändern und Löschen einer Startzeit passt die angrenzenden Intervalle automatisch an. Bei gemeinsam ausgewählten Tagen kann das Ende je Wochentag unterschiedlich sein; die Übersicht zeigt dann die jeweiligen Tagesgruppen mit ihren Zeiträumen.
 
 ### Feiertage und Ferien
 
@@ -97,10 +108,10 @@ Das Display fragt alle 15 Sekunden eine kleine Statusantwort ab. Nur wenn eine n
 Die Bildintervalle ändern **nicht** die Aktualisierungsintervalle der Quelldaten:
 
 - **VRN:** verwendet `display_trips` und `last_success` der vorhandenen VRN-Schulbahn-Integration. Die bestehende Schultag-/Fahrzeitenlogik und deren VRN-Abfragen bleiben maßgeblich. Der Manager startet keine zusätzlichen VRN-Abfragen. Nur Fahrten im nächsten Zwei-Stunden-Fenster und vor ihrem `visible_until` erscheinen.
-- **Wetter:** aktuelle Messwerte aus den ausgewählten HA-Sensoren bzw. der Wetter-Entität; stündliche Vorhersage über `weather.get_forecasts` mit `type: hourly`, maximal alle 30 Minuten. Bei jeder Bilderzeugung werden die nächsten bis zu drei zukünftigen Zeitpunkte innerhalb der eingestellten Stundenzahl ausgewählt, sortiert und in der HA-Zeitzone angezeigt. Vergangene, doppelte und ungültige Einträge entfallen. Ohne passende Stundenvorhersage erscheint unten „Keine Stundenvorhersage verfügbar“; die Stationsmesswerte bleiben sichtbar. Tagesdaten werden nicht als Stundenvorhersage verwendet.
+- **Dashboard:** liest bei jeder Bilderzeugung nur die ausgewählten aktuellen HA-Zustände. Wettermesswerte kommen aus den konfigurierten Sensoren bzw. aktuellen Wetterattributen; es gibt keine Vorhersageabrufe. Essen wird nach dem heutigen lokalen Datum ausgewählt, der Spülmaschinendienst aus der Zuständigkeitsentität gelesen. Die Datenquellen aktualisieren sich weiterhin in ihren eigenen Integrationen.
 - **Feiertage/Ferien:** `calendar.get_events` prüft den gemeinsamen Kalender für die Zeitplanausnahmen; Termine werden nicht als eigene Seite angezeigt.
 
-Beim Fahrplan zeigt **Stand: HH:MM** den letzten erfolgreichen VRN-Datenabruf in der HA-Zeitzone, ohne Datum. Die Mitte zeigt ausschließlich den optional markierten Wettermesswert; ohne Auswahl bleibt sie leer. Fehlt die Abrufzeit, erscheint **Stand: –**. Der zusätzliche Wettermesswert wird bei der nächsten regulären Fahrplan-Bildaktualisierung aus Home Assistant gelesen; er löst keine eigenen Anbieter- oder Vorhersageabrufe aus. Bei fehlendem Wert erscheint die Beschriftung mit **–**. **Stand** bleibt die VRN-Abrufzeit und ist kein Zeitstempel des Wettermesswerts. Bei Wetter bezeichnet **Stand** weiterhin die Bilderzeugung. „Bahnhof“ wird in Abfahrts- und Zielnamen zu „Bhf“ abgekürzt; S-Bahn-Bezeichnungen werden kompakt ohne Zugnummernzusatz dargestellt, doppelte Linien entfernt. **Bild vom Gerät bestätigt** bestätigt, dass die Empfängerfirmware das Bild geladen und den Zeichenbefehl ausgeführt hat. Es ist keine optische Überprüfung des Panels.
+Beim Fahrplan zeigt **Stand: HH:MM** den letzten erfolgreichen VRN-Datenabruf in der HA-Zeitzone, ohne Datum. Die Mitte zeigt ausschließlich den optional markierten Wettermesswert; ohne Auswahl bleibt sie leer. Fehlt die Abrufzeit, erscheint **Stand: –**. Der zusätzliche Wettermesswert wird bei der nächsten regulären Fahrplan-Bildaktualisierung aus Home Assistant gelesen; er löst keine eigenen Anbieter- oder Vorhersageabrufe aus. Bei fehlendem Wert erscheint die Beschriftung mit **–**. **Stand** bleibt die VRN-Abrufzeit und ist kein Zeitstempel des Wettermesswerts. Beim Dashboard bezeichnet **Stand** weiterhin die Bilderzeugung. „Bahnhof“ wird in Abfahrts- und Zielnamen zu „Bhf“ abgekürzt; S-Bahn-Bezeichnungen werden kompakt ohne Zugnummernzusatz dargestellt, doppelte Linien entfernt. **Bild vom Gerät bestätigt** bestätigt, dass die Empfängerfirmware das Bild geladen und den Zeichenbefehl ausgeführt hat. Es ist keine optische Überprüfung des Panels.
 
 ## Tasten und Automationen
 
@@ -115,7 +126,7 @@ Beim Fahrplan zeigt **Stand: HH:MM** den letzten erfolgreichen VRN-Datenabruf in
 
 Die Empfängerfirmware vor 0.3.0 zeichnet Wetter- und Aus-Seiten bereits korrekt, meldet jedoch keinen Akkuprozentwert und behält ihre alte physische Tastenbelegung (grün: nächste Karte, Mitte: Aktualisieren). Nach Installation der neuen YAML gilt die oben beschriebene Belegung.
 
-Jedes Display erhält eine `image.*`-Vorschau, eine `select.*`-Entität für die Seite, einen `button.*` zum Aktualisieren, einen **Akkustand**-Sensor und zwei Zeitstempel-Sensoren. Der Akkustand steht beim Manager-Gerät unter **Diagnose**, z. B. als `sensor.e_ink_display_akkustand`; die tatsächliche Entitäts-ID hängt vom Displaynamen ab. Er übernimmt die direkte Gerätetelemetrie unabhängig von der optionalen Bild-Akkuquelle und wird auch bei „Display aus“ aktualisiert, ohne das Panel neu zu beschreiben. Ohne empfangene Meldung ist sein Zustand **unbekannt**. Dafür ist Empfängerfirmware ab 0.3.0 erforderlich, aber keine zusätzlich eingerichtete ESPHome-Integration. Die bestehende ESPHome-Entität **Battery Level** bleibt in der Firmware enthalten. Die Entitätsnamen erzeugt Home Assistant aus dem Displaynamen. Eine Automation kann z. B. morgens über `select.select_option` die Option `Fahrplan` und später `Wetter` oder `Display aus` auswählen. Eine solche Auswahl pausiert den Wochenplan; mit der Option **Zeitplan** oder dem Schalter im Manager wird er wieder aktiviert.
+Jedes Display erhält eine `image.*`-Vorschau, eine `select.*`-Entität für die Seite, einen `button.*` zum Aktualisieren, einen **Akkustand**-Sensor und zwei Zeitstempel-Sensoren. Der Akkustand steht beim Manager-Gerät unter **Diagnose**, z. B. als `sensor.e_ink_display_akkustand`; die tatsächliche Entitäts-ID hängt vom Displaynamen ab. Er übernimmt die direkte Gerätetelemetrie unabhängig von der optionalen Bild-Akkuquelle und wird auch bei „Display aus“ aktualisiert, ohne das Panel neu zu beschreiben. Ohne empfangene Meldung ist sein Zustand **unbekannt**. Dafür ist Empfängerfirmware ab 0.3.0 erforderlich, aber keine zusätzlich eingerichtete ESPHome-Integration. Die bestehende ESPHome-Entität **Battery Level** bleibt in der Firmware enthalten. Die Entitätsnamen erzeugt Home Assistant aus dem Displaynamen. Eine Automation kann z. B. morgens über `select.select_option` die Option `Fahrplan` und später `Dashboard` oder `Display aus` auswählen. Eine solche Auswahl pausiert den Wochenplan; mit der Option **Zeitplan** oder dem Schalter im Manager wird er wieder aktiviert.
 
 ## Verhalten bei Problemen
 
@@ -148,9 +159,11 @@ Eine Architekturübersicht und das kleine Geräteprotokoll stehen in [docs/archi
 
 Die Änderungen stehen im [Releaseumfang](docs/ROADMAP.md). Weitere Ansichten sind noch nicht definiert.
 
-### Update auf 0.7.0
+### Update auf 0.8.0
 
-In HACS auf **0.7.0** aktualisieren und Home Assistant neu starten. Die bisherigen Vorhersagetage werden automatisch als Vorhersagestunden übernommen: **3 Tage → 3 Stunden**, **0 bleibt aus**. Die aktuelle Wetterzustandszeile und ihr Schalter entfallen. Wetterquellen und Stationssensoren bleiben erhalten. Die Wetter-Entität muss Stundenvorhersagen unterstützen. Mit Empfängerfirmware ab 0.3.0 ist kein Flashen nötig.
+In HACS auf **0.8.0** aktualisieren und Home Assistant neu starten. Die bisherige Wetteransicht heißt nun **Dashboard**. Bestehende Zeitpläne und Tastenansichten bleiben zugeordnet; interne Seitenschlüssel bleiben kompatibel. Falls eigene Automationen die Auswahloption `Wetter` an `select.select_option` senden, diese auf `Dashboard` ändern.
+
+Vorhersage-, Layout- und Wettertiteloptionen entfallen. Alle bestehenden Stationssensoren und die optionale Fahrplan-Fußzeile bleiben erhalten. Die ersten bis zu vier Wettermesswerte werden als Kacheln übernommen, ergänzt um **Essen heute** und **Spülmaschinendienst**. Weitere vorhandene Wettermesswerte bleiben unter Wetter verfügbar und können unter Dashboard ausgewählt werden. Mit Empfängerfirmware ab 0.3.0 ist kein Flashen nötig.
 
 ### Frühere Änderung in 0.6.0
 

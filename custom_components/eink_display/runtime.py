@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from .battery import reading
 from .const import DOMAIN
+from .dashboard import dashboard_values
 from .renderer import render
 from .schedule import plan_due, resolve
 from .settings import migration_notes, validate
@@ -211,37 +212,8 @@ class DisplayRuntime:
                 data["train_footer"] = values[0]
                 data["warnings"].extend(warnings)
         elif page == "wetter":
-            entity = self.settings["weather_entity"]
-            state = self.hass.states.get(entity) if entity else None
-            if state:
-                data["weather"] = {"state": state.state, "attributes": dict(state.attributes)}
-            if self.settings["weather_forecast_hours"] and state:
-                cached = self.cache.get("weather")
-                if not cached or cached[0] <= now.timestamp():
-                    try:
-                        response = await self.service(
-                            "weather", "get_forecasts", {"entity_id": entity, "type": "hourly"}
-                        )
-                        forecasts = response.get(entity, {}).get("forecast", [])
-                        if not isinstance(forecasts, list):
-                            raise ValueError("Invalid forecast response")
-                        cached = (
-                            now.timestamp() + 1800,
-                            [item for item in forecasts if isinstance(item, dict)],
-                            "",
-                        )
-                    except Exception:
-                        cached = (
-                            now.timestamp() + 300,
-                            [],
-                            "Stundenvorhersage nicht verfügbar; aktuelle Wetterwerte werden angezeigt.",
-                        )
-                    self.cache["weather"] = cached
-                data["weather"]["forecast"] = cached[1]
-                if cached[2]:
-                    data["warnings"].append(cached[2])
-            data["weather_fields"], warnings = observations(
-                self.settings, data.get("weather", {}), self.hass.states
+            data["dashboard_tiles"], warnings = dashboard_values(
+                self.settings, self.hass.states, now
             )
             data["warnings"].extend(warnings)
         return data

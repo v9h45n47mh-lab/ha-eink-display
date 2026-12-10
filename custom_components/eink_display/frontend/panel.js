@@ -1,8 +1,10 @@
 import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, weekdayPicker, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
 
-const VERSION = '0.7.0';
-const pages = {fahrplan:'Fahrplan', wetter:'Wetter', off:'Display aus'};
+const VERSION = '0.8.0';
+const pages = {fahrplan:'Fahrplan', wetter:'Dashboard', off:'Display aus'};
 const metrics = {temperature:'Temperatur',apparent_temperature:'Gefühlt',humidity:'Luftfeuchte',wind_speed:'Wind',wind_gust_speed:'Windböen',wind_bearing:'Windrichtung',pressure:'Luftdruck',precipitation:'Regen',uv_index:'UV-Index',illuminance:'Helligkeit',custom:'Eigener Messwert'};
+const tileKinds = {weather:'Wettermesswert',meal:'Essen heute',dishwasher:'Spülmaschinendienst',energy:'PV / Energie',entity:'Entitätswert / Hausstatus',text:'Eigener Text'};
+const tileIcons = {temperature:'Temperatur',humidity:'Luftfeuchte',wind:'Wind',rain:'Regen',pressure:'Luftdruck',sun:'Sonne',brightness:'Helligkeit',meal:'Essen',dishwasher:'Spülmaschine',lock:'Schloss',window:'Fenster',door:'Tür',solar:'Solaranlage',battery:'Batterie',power:'Energie',home:'Haus',person:'Person',plug:'Steckdose',info:'Information'};
 const weekdays = ['Mo','Di','Mi','Do','Fr','Sa','So'];
 const clone = value => JSON.parse(JSON.stringify(value));
 const pageOptions = Object.entries(pages).map(([value,label]) => ({value,label}));
@@ -35,6 +37,7 @@ class EinkDisplayPanel extends HTMLElement {
         this.dirty();
       }
       if(target.id==='interval-page') this.offInterval();
+      if(target.id==='tile-kind'&&this.editing?.kind==='tile'){this.editing.tile=this.newTile(target.value);this.paintTileEditor();}
       if(target.id==='interval-start'||target.closest('#interval-days')) this.intervalSummary();
       if(target.name==='page') this.offFallback();
     };
@@ -180,26 +183,23 @@ class EinkDisplayPanel extends HTMLElement {
   }
   weatherContent() {
     const s=this.draft;
-    return section({id:'weather-page',title:'Wetterseite gestalten',content:
-      this.input('weather_title','Seitentitel','text',{maxLength:80}) +
-      this.select('weather_layout','Layout',[{value:'hero',label:'Erster Messwert groß'},{value:'grid',label:'Gleichmäßiges Raster'}]) +
-      this.entitySelect('weather_entity','Wetter-Entität für Vorhersage / Messwerte (optional)','weather') +
-      this.input('weather_forecast_hours','Vorhersagestunden (0 = aus)','number',{min:0,max:3,step:1}) +
-      '<p class="hint">Deine Wetterstation kann alle aktuellen Messwerte liefern, auch ohne Wetter-Entität. Unten erscheinen die nächsten Stunden mit Wettersymbol, Uhrzeit und Temperatur aus einer Wetter-Entität mit Stundenvorhersagen. Messeinheiten werden aus der jeweiligen Quelle übernommen.</p>'}) +
+    return section({id:'weather-page',title:'Aktuelle Wettermesswerte',content:
+      this.entitySelect('weather_entity','Wetter-Entität für aktuelle Messwerte (optional)','weather') +
+      '<p class="hint">Sensoren deiner Wetterstation oder aktuelle Werte einer Wetter-Entität. Messeinheiten kommen aus der gewählten Quelle. Die Auswahl der angezeigten Kacheln und ihre Reihenfolge legst du im Reiter Dashboard fest.</p>'}) +
       section({id:'weather-fields',title:'Messwerte und Reihenfolge',content:
         '<p class="hint">Im Fahrplan anzeigen: Einen Messwert für die Mitte der Fahrplan-Fußzeile markieren. Eine neue Auswahl ersetzt die bisherige; ohne Markierung bleibt die Mitte leer.</p>'+
         s.weather_fields.map((f,index)=>row({title:f.label,description:(f.entity||'Aus Wetter-Entität')+' · '+f.decimals+' Nachkommastellen',trailing:
           iconButton({icon:'edit',label:'Messwert bearbeiten',action:'edit-weather',data:{index}})+
           iconButton({icon:'up',label:'Messwert nach oben',action:'move-weather',disabled:index===0,data:{index,direction:-1}})+
           iconButton({icon:'down',label:'Messwert nach unten',action:'move-weather',disabled:index===s.weather_fields.length-1,data:{index,direction:1}})+
-          iconButton({icon:'trash',label:'Messwert entfernen',action:'delete-weather',disabled:s.weather_fields.length===1,danger:true,data:{index}})})+
+          iconButton({icon:'trash',label:'Messwert entfernen',action:'delete-weather',danger:true,data:{index}})})+
           '<div class="eink-footer-choice">'+toggle({label:f.label+' im Fahrplan anzeigen',action:'weather-train-footer',checked:!!f.train_footer,data:{index}})+'</div>').join('')+
         button({label:'Messwert hinzufügen',icon:'add',action:'add-weather',disabled:s.weather_fields.length>=6})+
         '<p class="hint">Bis zu sechs Werte. Mit dem Stift Messgröße, Beschriftung, Sensor und Nachkommastellen wählen. Ein nicht erreichbarer Sensor erscheint als „–“.</p>'})+
       section({id:'weather-design-preview',title:'Entwurf als Displaybild',content:
         '<p class="hint">Vorschau mit aktuellen HA-Daten, ohne den Entwurf zu speichern oder das Display umzuschalten.</p>'+button({label:'Vorschau erzeugen',action:'weather-preview'})+
-        '<div id="weather-preview-message" role="status">Nach Änderungen die Vorschau neu erzeugen.</div><img id="weather-preview" alt="Wetterentwurf" width="800" height="480" hidden>'})+
-      notice('Mit Änderungen speichern wird die Wetterseite übernommen. Im Zeitplan als Inhalt Wetter auswählen oder dort als alternative Ansicht festlegen.');
+        '<div id="weather-preview-message" role="status">Nach Änderungen die Vorschau neu erzeugen.</div><img id="weather-preview" alt="Dashboardentwurf" width="800" height="480" hidden>'})+
+      notice('Im Zeitplan heißt diese Ansicht Dashboard. Sie zeigt die ausgewählten Kacheln mit aktuellen Messwerten.');
   }
   openWeather(index=null) {
     const item=index===null?{metric:'temperature',entity:'',label:'Temperatur',decimals:1}:this.draft.weather_fields[index];
@@ -208,6 +208,68 @@ class EinkDisplayPanel extends HTMLElement {
       field({id:'weather-label',label:'Beschriftung',value:item.label,maxLength:30})+
       selectField({id:'weather-sensor',label:'Datenquelle',value:item.entity,options:[{value:'',label:'Aus Wetter-Entität'},...this.entities('sensor',item.entity).map(e=>({...e,label:e.label+' · '+e.value}))],hint:'Regen, Helligkeit und eigene Messwerte benötigen einen Sensor. Der Sensor liefert Wert und Einheit.'})+
       field({id:'weather-decimals',label:'Nachkommastellen',type:'number',value:item.decimals,min:0,max:2,step:1}));
+  }
+  tileLabel(tile) {
+    return tile.label || this.draft.weather_fields.find(f=>f.id===tile.weather_id)?.label || tileKinds[tile.kind];
+  }
+  newTile(kind='meal',weatherId='') {
+    const defaults={weather:['',''],meal:['Essen heute','meal'],dishwasher:['Spülmaschinendienst','dishwasher'],energy:['PV-Leistung','solar'],entity:['Hausstatus','home'],text:['Hinweis','info']};
+    const [label,icon]=defaults[kind];
+    return {kind,label,icon,weather_id:weatherId||this.draft.weather_fields[0]?.id||'',entity:kind==='dishwasher'?'input_select.spuelmaschine_dienst':'',attribute:'',value:'',unit:'',decimals:1};
+  }
+  dashboardContent() {
+    const tiles=this.draft.dashboard_tiles;
+    return section({id:'dashboard-page',title:'Dashboard gestalten',content:
+      this.input('dashboard_title','Seitentitel','text',{maxLength:80})+
+      '<p class="hint">Bis zu sechs Kacheln mit Symbol und Wert. Die Liste bestimmt die Reihenfolge auf dem Display: von links nach rechts, dann die nächste Zeile. Wetterquellen bearbeitest du im Reiter Wetter.</p>'})+
+      section({id:'dashboard-tiles',title:tiles.length+' / 6 Kacheln',content:
+        tiles.map((tile,index)=>row({title:this.tileLabel(tile),description:tileKinds[tile.kind]+(tile.entity?' · '+tile.entity:tile.kind==='meal'?' · Essensplaner automatisch':''),trailing:
+          iconButton({icon:'edit',label:'Kachel bearbeiten',action:'edit-tile',data:{index}})+
+          iconButton({icon:'up',label:'Kachel nach oben',action:'move-tile',disabled:index===0,data:{index,direction:-1}})+
+          iconButton({icon:'down',label:'Kachel nach unten',action:'move-tile',disabled:index===tiles.length-1,data:{index,direction:1}})+
+          iconButton({icon:'trash',label:'Kachel entfernen',action:'delete-tile',danger:true,data:{index}})})).join('')+
+        button({label:'Kachel hinzufügen',icon:'add',action:'add-tile',disabled:tiles.length>=6})})+
+      section({id:'dashboard-design-preview',title:'Entwurf als Displaybild',content:
+        button({label:'Vorschau erzeugen',action:'dashboard-preview'})+
+        '<div id="dashboard-preview-message" role="status">Vorschau mit aktuellen HA-Daten, ohne den Entwurf zu speichern.</div><img id="dashboard-preview" alt="Dashboardentwurf" width="800" height="480" hidden>'});
+  }
+  tileEntities(kind,selected) {
+    const domains=kind==='meal'||kind==='energy'?['sensor']:['sensor','binary_sensor','input_select','select','input_text','input_number','input_boolean','lock','cover','switch','light','weather'];
+    let entries=Object.entries(this._hass.states).filter(([id,state])=>domains.includes(id.split('.')[0])&&(kind!=='meal'||Array.isArray(state.attributes.meals)));
+    if(selected&&!entries.some(([id])=>id===selected))entries.push([selected,this._hass.states[selected]||{attributes:{friendly_name:'Nicht verfügbar'}}]);
+    const priority=state=>kind==='energy'&&(['power','energy','battery'].includes(state.attributes.device_class)||['W','kW','Wh','kWh','%'].includes(state.attributes.unit_of_measurement))?0:1;
+    return entries.sort(([a,sa],[b,sb])=>priority(sa)-priority(sb)||a.localeCompare(b)).map(([value,state])=>({value,label:(state.attributes.friendly_name||value)+' · '+value}));
+  }
+  openTile(index=null) {
+    this.editing={kind:'tile',index,tile:index===null?this.newTile():clone(this.draft.dashboard_tiles[index])};
+    this.paintTileEditor();
+  }
+  paintTileEditor() {
+    const tile=this.editing.tile,weather=tile.kind==='weather';
+    let content=selectField({id:'tile-kind',label:'Kachelart',value:tile.kind,options:Object.entries(tileKinds).map(([value,label])=>({value,label}))})+
+      field({id:'tile-label',label:weather?'Beschriftung (leer = Messwert)':'Beschriftung',value:tile.label,maxLength:30})+
+      selectField({id:'tile-icon',label:'Symbol',value:tile.icon,options:[...(weather?[{value:'',label:'Passend zum Wettermesswert'}]:[]),...Object.entries(tileIcons).map(([value,label])=>({value,label}))]});
+    if(weather)content+=selectField({id:'tile-weather',label:'Wettermesswert',value:tile.weather_id,options:[{value:'',label:'Bitte wählen'},...this.draft.weather_fields.map(f=>({value:f.id,label:f.label}))]});
+    else if(tile.kind==='text')content+=field({id:'tile-value',label:'Anzuzeigender Text',value:tile.value,maxLength:240});
+    else {
+      content+=selectField({id:'tile-entity',label:'Datenquelle',value:tile.entity,options:[{value:'',label:tile.kind==='meal'?'Essensplaner automatisch erkennen':'Bitte wählen'},...this.tileEntities(tile.kind,tile.entity)]});
+      if(tile.kind==='meal')content+='<p class="hint">Zeigt das Gericht für heute aus dem Essensplaner. Bei mehreren Essensplanern bitte die Quelle auswählen. Ist nichts eingetragen, erscheint „Nicht geplant“.</p>';
+      if(tile.kind==='dishwasher')content+='<p class="hint">Die Person, die als Nächstes ausräumt – normalerweise aus input_select.spuelmaschine_dienst.</p>';
+      if(['entity','energy'].includes(tile.kind))content+=
+        field({id:'tile-attribute',label:'Attribut (optional)',value:tile.attribute,maxLength:120,hint:'Leer = Zustand der Entität. Für ein Attribut den Namen angeben, z. B. current_power oder power.value.'})+
+        field({id:'tile-unit',label:'Einheit (optional)',value:tile.unit,maxLength:20,hint:'Leer = Einheit des Sensors; bei Attributen die passende Einheit selbst angeben. Werte werden nicht umgerechnet.'})+
+        field({id:'tile-decimals',label:'Nachkommastellen',type:'number',value:tile.decimals,min:0,max:2,step:1})+
+        '<p class="hint">Fenster, Türen und Schlösser erscheinen mit ihrem Status, z. B. „Offen“ oder „Verriegelt“. Alle Kacheln zeigen nur Werte an.</p>';
+    }
+    const current=this.shadowRoot.querySelector('#editor');if(current?.open)current.close();
+    this.openEditor('Dashboardkachel',content);
+  }
+  readTileForm() {
+    const root=this.shadowRoot,tile={...this.newTile(this.editing.tile.kind),...this.editing.tile};
+    for(const [key,id] of Object.entries({label:'tile-label',icon:'tile-icon',weather_id:'tile-weather',entity:'tile-entity',attribute:'tile-attribute',unit:'tile-unit',value:'tile-value',decimals:'tile-decimals'})){
+      const node=root.getElementById(id);if(node)tile[key]=key==='decimals'?Number(node.value):node.value.trim();
+    }
+    return tile;
   }
   overviewContent() {
     return section({id:'preview-section',title:'Display-Vorschau · 800 × 480',content:
@@ -227,17 +289,17 @@ class EinkDisplayPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${UI_CSS}
       :host{display:block;min-height:100vh;background:var(--primary-background-color,#fafafa)}
       .eink-shell{max-width:1000px;margin:16px auto;padding:0 12px}.eink-selector{padding:8px 16px 0}
-      #preview,#weather-preview,#train-preview{display:block;width:100%;height:auto;aspect-ratio:5/3;object-fit:contain;background:#fff;image-rendering:pixelated;border:1px solid var(--divider-color,#ddd)}
-      #weather-preview[hidden],#train-preview[hidden],.interval-options[hidden],.fallback-options[hidden]{display:none}
+      #preview,#weather-preview,#train-preview,#dashboard-preview{display:block;width:100%;height:auto;aspect-ratio:5/3;object-fit:contain;background:#fff;image-rendering:pixelated;border:1px solid var(--divider-color,#ddd)}
+      #weather-preview[hidden],#train-preview[hidden],#dashboard-preview[hidden],.interval-options[hidden],.fallback-options[hidden]{display:none}
       #warnings{color:var(--error-color,#db4437)}.eink-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
       .eink-footer-choice{padding:4px 0 12px}.eink-footer-choice .toggle{max-width:100%;text-align:left}.eink-footer-choice .toggle span:last-child{white-space:normal;overflow-wrap:anywhere}
       @media(max-width:600px){.eink-shell{margin:8px auto;padding:0 8px}.eink-editor-grid{grid-template-columns:1fr}}
     </style>${panelHeader({title:'E-Ink Manager',dirty:this.changed,busy:this.busy,reload:false,save:!!this.selected})}
-    <div class="eink-shell"><ha-card>${navigation({label:'E-Ink Manager',items:[{id:'overview',label:'Übersicht'},{id:'schedule',label:'Zeitplan'},{id:'train',label:'Fahrplan'},{id:'weather',label:'Wetter'}],active:this.tab,help:false})}
+    <div class="eink-shell"><ha-card>${navigation({label:'E-Ink Manager',items:[{id:'overview',label:'Übersicht'},{id:'schedule',label:'Zeitplan'},{id:'train',label:'Fahrplan'},{id:'weather',label:'Wetter'},{id:'dashboard',label:'Dashboard'}],active:this.tab,help:false})}
     <div id="message" aria-live="polite"></div>
     ${!this.draft ? '<main>'+notice('Noch kein Display eingerichtet. Unter Einstellungen → Geräte & Dienste E-Ink Display Manager hinzufügen.')+button({label:'Erneut laden',action:'reload'})+'</main>' :
       '<div class="eink-selector">'+selectField({id:'device',label:'Display',value:this.selected.id,options:this.displays.map(d=>({value:d.id,label:d.name}))})+'</div><main>'+(
-        this.tab==='settings' ? this.settingsContent() : this.tab==='schedule' ? this.scheduleContent() : this.tab==='weather' ? this.weatherContent() : this.tab==='train' ? this.trainContent() : this.overviewContent())+
+        this.tab==='settings' ? this.settingsContent() : this.tab==='schedule' ? this.scheduleContent() : this.tab==='weather' ? this.weatherContent() : this.tab==='dashboard' ? this.dashboardContent() : this.tab==='train' ? this.trainContent() : this.overviewContent())+
       versionInfo({frontend:VERSION,ui:UI_VERSION})+'</main>'}
     </ha-card></div><div id="dialogs"></div>`;
     this.shadowRoot.querySelector('#device')?.addEventListener('change',event=>{
@@ -274,11 +336,24 @@ class EinkDisplayPanel extends HTMLElement {
       }
       if(editor.index===null) rows.push(item); else rows[editor.index]=item;
     } else if(editor.kind==='weather') {
-      const item={metric:value('weather-metric'),entity:value('weather-sensor'),label:value('weather-label').trim(),decimals:Number(value('weather-decimals')),train_footer:editor.index!==null&&!!this.draft.weather_fields[editor.index].train_footer};
+      const item={id:editor.index===null?'weather-'+Date.now()+'-'+Math.random().toString(36).slice(2,8):this.draft.weather_fields[editor.index].id,metric:value('weather-metric'),entity:value('weather-sensor'),label:value('weather-label').trim(),decimals:Number(value('weather-decimals')),train_footer:editor.index!==null&&!!this.draft.weather_fields[editor.index].train_footer};
       if(!item.label || !Number.isInteger(item.decimals) || item.decimals<0 || item.decimals>2 || (['precipitation','illuminance','custom'].includes(item.metric) && !item.entity)) {
         root.getElementById('editor-error').innerHTML=notice('Beschriftung und 0–2 Nachkommastellen angeben; Regen, Helligkeit und eigene Werte benötigen einen Sensor.',{error:true});return;
       }
-      if(editor.index===null) this.draft.weather_fields.push(item);else this.draft.weather_fields[editor.index]=item;
+      if(editor.index===null){this.draft.weather_fields.push(item);if(this.draft.dashboard_tiles.length<6)this.draft.dashboard_tiles.push(this.newTile('weather',item.id));}else this.draft.weather_fields[editor.index]=item;
+    } else if(editor.kind==='tile') {
+      const item=this.readTileForm();
+      const fail=message=>{root.getElementById('editor-error').innerHTML=notice(message,{error:true});};
+      if(editor.index===null&&this.draft.dashboard_tiles.length>=6)return fail('Höchstens sechs Kacheln sind möglich.');
+      if(item.kind==='weather'){
+        if(!this.draft.weather_fields.some(f=>f.id===item.weather_id))return fail('Bitte einen Wettermesswert wählen.');
+        if(this.draft.dashboard_tiles.some((t,i)=>i!==editor.index&&t.kind==='weather'&&t.weather_id===item.weather_id))return fail('Dieser Wettermesswert ist bereits auf dem Dashboard.');
+      } else if(!item.label.trim()||!item.icon)return fail('Beschriftung und Symbol wählen.');
+      if(['entity','energy','dishwasher'].includes(item.kind)&&!item.entity)return fail('Bitte eine Datenquelle wählen.');
+      if(item.kind==='text'&&!item.value.trim())return fail('Bitte einen Text eingeben.');
+      if(!Number.isInteger(item.decimals)||item.decimals<0||item.decimals>2)return fail('Nachkommastellen: 0 bis 2.');
+      if(item.attribute&&!/^[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*$/.test(item.attribute))return fail('Attribut als Name oder Pfad wie power.value angeben.');
+      if(editor.index===null)this.draft.dashboard_tiles.push(item);else this.draft.dashboard_tiles[editor.index]=item;
     }
     root.querySelector('#editor').close(); this.render();
   }
@@ -292,8 +367,12 @@ class EinkDisplayPanel extends HTMLElement {
     if(action==='weather-train-footer') {this.draft.weather_fields.forEach((field,index)=>field.train_footer=checked&&index===Number(data.index));this.render();return;}
     if(action==='add-weather') return this.openWeather();
     if(action==='edit-weather') return this.openWeather(Number(data.index));
-    if(action==='delete-weather') {if(this.draft.weather_fields.length>1)this.draft.weather_fields.splice(Number(data.index),1);this.render();return;}
+    if(action==='delete-weather') {const [removed]=this.draft.weather_fields.splice(Number(data.index),1);this.draft.dashboard_tiles=this.draft.dashboard_tiles.filter(t=>t.kind!=='weather'||t.weather_id!==removed.id);this.render();return;}
     if(action==='move-weather') {const index=Number(data.index),target=index+Number(data.direction),fields=this.draft.weather_fields;if(target>=0&&target<fields.length){const [f]=fields.splice(index,1);fields.splice(target,0,f);}this.render();return;}
+    if(action==='add-tile') {if(this.draft.dashboard_tiles.length<6)this.openTile();return;}
+    if(action==='edit-tile') return this.openTile(Number(data.index));
+    if(action==='delete-tile'){this.draft.dashboard_tiles.splice(Number(data.index),1);this.render();return;}
+    if(action==='move-tile'){const rows=this.draft.dashboard_tiles,index=Number(data.index),target=index+Number(data.direction);if(target>=0&&target<rows.length){const [tile]=rows.splice(index,1);rows.splice(target,0,tile);}this.render();return;}
     if(action==='add-interval') return this.openInterval(data.group);
     if(action==='edit-interval' || action==='copy-interval') return this.openInterval(data.group,Number(data.index),action==='copy-interval');
     if(action==='delete-interval') {this.intervals(data.group).splice(Number(data.index),1);this.render();return;}
@@ -302,7 +381,7 @@ class EinkDisplayPanel extends HTMLElement {
     if(action==='commit-editor') return this.commitEditor();
     if(action==='cancel-editor') return this.shadowRoot.querySelector('#editor').close();
     if(action==='reload') return this.load();
-    if(['save','refresh','firmware','weather-preview','train-preview','resume'].includes(action)) return this.action(action);
+    if(['save','refresh','firmware','weather-preview','train-preview','dashboard-preview','resume'].includes(action)) return this.action(action);
   }
   async action(name) {
     if(this.busy || !this.selected) return;
@@ -317,8 +396,8 @@ class EinkDisplayPanel extends HTMLElement {
         this.selected.settings=clone(result.settings || settings);
         this.drafts.set(id,clone(this.selected.settings));
         this.message('Gespeichert. Das Display übernimmt die Änderung beim nächsten Statusabruf.');
-      } else if(name==='weather-preview'||name==='train-preview') {
-        const prefix=name==='weather-preview'?'weather':'train';
+      } else if(['weather-preview','train-preview','dashboard-preview'].includes(name)) {
+        const prefix=name.split('-')[0];
         const result=await this.api('POST',`manage/${id}/${prefix}_preview`,clone(this.draft));
         const img=this.shadowRoot.getElementById(prefix+'-preview');
         if(img){img.src='data:image/png;base64,'+result.preview;img.hidden=false;this.shadowRoot.getElementById(prefix+'-preview-message').textContent=(result.warnings||[]).join(' ')||'Vorschau des aktuellen Entwurfs. Nach Änderungen bitte erneut erzeugen.';}

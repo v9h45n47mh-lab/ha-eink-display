@@ -1,11 +1,11 @@
 """Constants for E-Ink Display Manager."""
 
 DOMAIN = "eink_display"
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 NAME = "E-Ink Display Manager"
 PAGES = {
     "fahrplan": "Fahrplan",
-    "wetter": "Wetter",
+    "wetter": "Dashboard",
     "off": "Display aus",
 }
 DEFAULTS = {
@@ -19,11 +19,22 @@ DEFAULTS = {
     "train_show_messages": True,
     "battery_entity": "",
     "weather_entity": "",
-    "weather_title": "Wetter zuhause",
-    "weather_layout": "hero",
-    "weather_forecast_hours": 3,
+    "dashboard_title": "Dashboard",
+    "dashboard_tiles": [
+        {"kind": "weather", "weather_id": "weather-1"},
+        {"kind": "weather", "weather_id": "weather-2"},
+        {"kind": "weather", "weather_id": "weather-3"},
+        {"kind": "meal", "label": "Essen heute", "icon": "meal", "entity": ""},
+        {
+            "kind": "dishwasher",
+            "label": "Spülmaschinendienst",
+            "icon": "dishwasher",
+            "entity": "input_select.spuelmaschine_dienst",
+        },
+    ],
     "weather_fields": [
         {
+            "id": "weather-1",
             "metric": "temperature",
             "entity": "",
             "label": "Temperatur",
@@ -31,6 +42,7 @@ DEFAULTS = {
             "train_footer": False,
         },
         {
+            "id": "weather-2",
             "metric": "humidity",
             "entity": "",
             "label": "Luftfeuchte",
@@ -38,6 +50,7 @@ DEFAULTS = {
             "train_footer": False,
         },
         {
+            "id": "weather-3",
             "metric": "wind_speed",
             "entity": "",
             "label": "Wind",

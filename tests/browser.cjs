@@ -5,14 +5,14 @@ const root=path.resolve('custom_components/eink_display/frontend');
 const config=JSON.parse(require('node:fs').readFileSync('tests/fixtures/settings.json','utf8'));
 (async()=>{
 const preview=await fs.readFile('docs/previews/fahrplan.png','base64');
-const weatherPreview=await fs.readFile('docs/previews/wetterstation.png','base64');
+const weatherPreview=await fs.readFile('docs/previews/dashboard.png','base64');
 const html=`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style><body><eink-display-panel></eink-display-panel><script type="module">
 import '/panel.js';
 const settings=${JSON.stringify(config)};
 const display={id:'testdisplay',name:'Wohnzimmer',settings};
-document.querySelector('eink-display-panel').hass={config:{time_zone:'Europe/Berlin'},states:{'sensor.eink_battery':{state:'89',attributes:{friendly_name:'Display Akku',unit_of_measurement:'%'}},'sensor.station_temperature':{state:'7.4',attributes:{friendly_name:'Außentemperatur',unit_of_measurement:'°C'}},'sensor.vrn_schulbahn':{attributes:{friendly_name:'Schulbahn'}},'weather.house':{attributes:{friendly_name:'Wetter zuhause'}},'calendar.house':{attributes:{friendly_name:'Familie'}},'calendar.schulfreie_tage':{attributes:{friendly_name:'Schulfreie Tage'}}},callApi:async(method,url,data)=>{
+document.querySelector('eink-display-panel').hass={config:{time_zone:'Europe/Berlin'},states:{'sensor.eink_battery':{state:'89',attributes:{friendly_name:'Display Akku',unit_of_measurement:'%'}},'sensor.pv':{state:'2.3',attributes:{friendly_name:'PV-Leistung',unit_of_measurement:'kW',device_class:'power'}},'sensor.station_temperature':{state:'7.4',attributes:{friendly_name:'Außentemperatur',unit_of_measurement:'°C'}},'sensor.vrn_schulbahn':{attributes:{friendly_name:'Schulbahn'}},'weather.house':{attributes:{friendly_name:'Wetter zuhause'}},'calendar.house':{attributes:{friendly_name:'Familie'}},'calendar.schulfreie_tage':{attributes:{friendly_name:'Schulfreie Tage'}}},callApi:async(method,url,data)=>{
  if(url.endsWith('displays'))return {displays:[display]};
- if(url.endsWith('weather_preview'))return {preview:'${weatherPreview}',battery:89,battery_source:'Display',warnings:[]};
+ if((url.endsWith('weather_preview')||url.endsWith('dashboard_preview')))return {preview:'${weatherPreview}',battery:89,battery_source:'Display',warnings:[]};
  if(url.endsWith('settings')){window.saved=data;return {saved:true,settings:data};}
  return {page:'fahrplan',revision:'test',preview:'${preview}',last_render:'2026-12-09T18:28:00Z',last_ack:'2026-12-09T18:28:10Z',last_seen:'2026-12-09T18:28:15Z',schedule:{source:'Wochenplan'},battery:89,battery_source:'Display',warnings:[]};
 }};
@@ -62,10 +62,8 @@ try{
   await page.getByRole('button',{name:'Wetter',exact:true}).click();
   assert.equal(await page.locator('[data-action="weather-condition"]').count(),0);
   assert.equal(await page.locator('#weather_forecast_days').count(),0);
-  assert.equal(await page.getByLabel('Vorhersagestunden (0 = aus)',{exact:true}).inputValue(),'3');
-  await page.locator('#weather_forecast_hours').fill('2');
-  await page.locator('#weather_title').fill('Wetterstation Garten');
-  await page.locator('#weather_layout').selectOption('grid');
+  assert.equal(await page.locator('#weather_forecast_hours').count(),0);
+  assert.equal(await page.locator('#weather_layout').count(),0);
   await page.getByRole('button',{name:'Messwert bearbeiten',exact:true}).first().click();
   await page.locator('#weather-sensor').selectOption('sensor.station_temperature');
   await page.locator('#weather-label').fill('Außentemperatur');
@@ -74,8 +72,22 @@ try{
   await page.getByRole('switch',{name:'Außentemperatur im Fahrplan anzeigen',exact:true}).click();
   assert.equal(await page.locator('[data-action="weather-train-footer"][aria-checked="true"]').count(),1);
   await page.getByRole('button',{name:'Vorschau erzeugen',exact:true}).click();
-  await page.getByAltText('Wetterentwurf').waitFor({state:'visible'});
+  await page.getByAltText('Dashboardentwurf').waitFor({state:'visible'});
   await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/weather-${width}-${dark?'dark':'light'}.png`,fullPage:true});
+  await page.getByRole('button',{name:'Dashboard',exact:true}).click();
+  await page.locator('#dashboard_title').fill('Dashboard');
+  await page.getByRole('button',{name:'Kachel hinzufügen',exact:true}).click();
+  await page.locator('#tile-kind').selectOption('energy');
+  await page.locator('#tile-entity').selectOption('sensor.pv');
+  await page.locator('#tile-icon').selectOption('solar');
+  await page.locator('#tile-label').fill('PV-Leistung');
+  await check();await page.screenshot({path:`test-results/tile-editor-${width}-${dark?'dark':'light'}.png`,fullPage:true});
+  await page.getByRole('button',{name:'Übernehmen',exact:true}).click();
+  assert.ok(await page.getByRole('button',{name:'Kachel hinzufügen',exact:true}).isDisabled());
+  await page.locator('[data-action="move-tile"][data-index="5"][data-direction="-1"]').click();
+  await page.getByRole('button',{name:'Vorschau erzeugen',exact:true}).click();
+  await page.getByAltText('Dashboardentwurf').waitFor({state:'visible'});
+  await check();await page.screenshot({path:`test-results/dashboard-${width}-${dark?'dark':'light'}.png`,fullPage:true});
   await page.getByRole('button',{name:'Fahrplan',exact:true}).click();
   await page.locator('#train_title').fill('Schulweg');await page.locator('#train_max_connections').fill('2');
   await page.getByRole('button',{name:'Vorschau erzeugen',exact:true}).click();
@@ -91,9 +103,9 @@ try{
   assert.ok(saved.weekly_schedule.every(row=>!Object.hasOwn(row,'end')));
   assert.equal(saved.weekly_schedule[0].interval,60);assert.equal(saved.weekly_schedule[0].page,'fahrplan');assert.equal(saved.weekly_schedule[0].alternative_page,'wetter');
   assert.equal(saved.exception_calendar,'calendar.schulfreie_tage');assert.equal(saved.train_title,'Schulweg');assert.equal(saved.train_max_connections,2);assert.equal(saved.battery_entity,'sensor.eink_battery');
-  assert.equal(saved.weather_forecast_hours,2);assert.ok(!Object.hasOwn(saved,'weather_show_condition'));
-  assert.equal(saved.weather_fields[0].entity,'sensor.station_temperature');assert.equal(saved.weather_fields[0].train_footer,true);assert.equal(saved.weather_layout,'grid');assert.equal(saved.exception_schedule[0].page,'off');assert.deepEqual(errors,[]);await page.close();
+  assert.ok(!Object.hasOwn(saved,'weather_forecast_hours'));assert.equal(saved.dashboard_tiles.length,6);assert.equal(saved.dashboard_tiles[4].kind,'energy');assert.equal(saved.dashboard_tiles[4].entity,'sensor.pv');
+  assert.equal(saved.weather_fields[0].entity,'sensor.station_temperature');assert.equal(saved.weather_fields[0].train_footer,true);assert.equal(saved.dashboard_title,'Dashboard');assert.equal(saved.exception_schedule[0].page,'off');assert.deepEqual(errors,[]);await page.close();
  }
- console.log('Train/weather editors, interval alternatives, sorting, one calendar, off and battery source; Chromium: 4 viewport/theme combinations, modules, dialogs, calendar rule, persistence and overflow checks passed.');
+ console.log('Dashboard tiles, PV sources, six-tile limit, symbols, weather/train editors, interval alternatives, sorting, one calendar, off and battery source; Chromium: 4 viewport/theme combinations, modules, dialogs, calendar rule, persistence and overflow checks passed.');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exit(1);});

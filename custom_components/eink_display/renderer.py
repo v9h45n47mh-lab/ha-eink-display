@@ -8,8 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .weather import observations
-from .weather_icons import draw_weather_icon
+from .tile_icons import draw_tile_icon
 
 WIDTH, HEIGHT = 800, 480
 FONTS = Path(__file__).parent / "fonts"
@@ -124,14 +123,14 @@ def render(snapshot, settings):
         output = BytesIO()
         canvas.image.save(output, format="PNG", optimize=True)
         return output.getvalue()
-    title = settings["train_title"] if page == "fahrplan" else settings["weather_title"]
+    title = settings["train_title"] if page == "fahrplan" else settings["dashboard_title"]
     canvas.text(20, 15, title, 30, True, 550)
     canvas.text(620, 19, now.strftime("%d.%m.%Y"), 22, width=160)
     canvas.rule(58)
     if page == "fahrplan":
         render_trains(canvas, snapshot, settings)
     elif page == "wetter":
-        render_weather(canvas, snapshot, settings)
+        render_dashboard(canvas, snapshot)
     canvas.rule(438)
     updated = parse_date(snapshot.get("train_updated"), now.tzinfo) if page == "fahrplan" else now
     canvas.text(20, 450, "Stand: " + (updated.strftime("%H:%M") if updated else "–"), 18)
@@ -259,87 +258,49 @@ def render_trains(c, snapshot, settings):
         c.text(20, 412, f"+ {len(trains) - limit} weitere Verbindungen", 18)
 
 
-def upcoming_hours(forecast, now, hours):
-    """Select unique future timestamps inside the requested elapsed-hour window."""
-    start = now.timestamp()
-    end = start + hours * 3600
-    result = {}
-    for item in forecast if isinstance(forecast, list) else []:
-        if not isinstance(item, dict):
-            continue
-        when = parse_date(item.get("datetime"), now.tzinfo)
-        if when and start < when.timestamp() <= end:
-            result.setdefault(when.timestamp(), (when, item))
-    return [result[key] for key in sorted(result)[:hours]]
-
-
-def render_weather(c, snapshot, settings):
-    weather = snapshot.get("weather") or {}
-    fields = snapshot.get("weather_fields")
-    if fields is None:
-        fields, _ = observations(settings, weather, {})
-    hours = settings["weather_forecast_hours"]
-    show_forecast = hours > 0
-    top, bottom = 78, 286 if show_forecast else 424
-
-    # Always fit the selected fields before the forecast/footer; no resizing of the PNG.
-    def tile(x, y, width, height, item, large=False):
-        c.text(x, y, item["label"], 19, width=width)
-        value = item["value"] + (
-            " " + item["unit"] if item["unit"] and item["value"] != "–" else ""
-        )
-        size = min(82 if large else 38, max(22, height - 33))
-        while size > 22 and font(size, True).getlength(value) > width:
-            size -= 2
-        c.text(x, y + 29, value, size, True, width)
-
-    if settings["weather_layout"] == "hero" and len(fields) > 1:
-        tile(20, top, 350, bottom - top, fields[0], True)
-        rest = fields[1:]
-        columns = 1 if len(rest) <= 3 else 2
-        rows = (len(rest) + columns - 1) // columns
-        height = (bottom - top) // rows
-        for i, item in enumerate(rest):
-            width = 390 // columns
-            tile(
-                400 + (i % columns) * width, top + (i // columns) * height, width - 12, height, item
-            )
-    else:
-        columns = 1 if len(fields) == 1 else 2 if len(fields) <= 4 else 3
-        rows = (len(fields) + columns - 1) // columns
-        for i, item in enumerate(fields):
-            width, height = 768 // columns, (bottom - top) // rows
-            tile(
-                20 + (i % columns) * width,
-                top + (i // columns) * height,
-                width - 14,
-                height,
-                item,
-                len(fields) == 1,
-            )
-    if not show_forecast:
+def render_dashboard(c, snapshot):
+    tiles = snapshot.get("dashboard_tiles", [])[:6]
+    if not tiles:
+        c.text(20, 180, "Kacheln im Reiter Dashboard auswählen", 28, width=760)
         return
-    c.rule(299)
-    forecast = upcoming_hours(weather.get("forecast"), snapshot["now"], hours)
-    if not forecast:
-        c.text(20, 330, "Keine Stundenvorhersage verfügbar", 24, width=760)
-        return
-    unit = weather.get("attributes", {}).get("temperature_unit", "°C")
-    for i, (when, item) in enumerate(forecast):
-        width = 760 // hours
-        x = 20 + i * width
+    columns = 1 if len(tiles) == 1 else 2 if len(tiles) in (2, 4) else 3
+    rows = (len(tiles) + columns - 1) // columns
+    gap = 12
+    width, height = (760 - gap * (columns - 1)) // columns, (350 - gap * (rows - 1)) // rows
+    for index, tile in enumerate(tiles):
+        x = 20 + (index % columns) * (width + gap)
+        y = 76 + (index // columns) * (height + gap)
         center = x + width // 2
-        draw_weather_icon(c.draw, center - 32, 305, item.get("condition"))
-        c.centered_text(center, 373, when.strftime("%H:%M"), 22, width - 12)
-        temperature = number(item.get("temperature")) + " " + unit
-        size = 26
-        while size > 18 and font(size, True).getlength(temperature) > width - 12:
-            size -= 2
-        c.text(
-            center - font(size, True).getlength(temperature) / 2,
-            404,
-            temperature,
-            size,
-            True,
-            width - 12,
+        c.draw.rounded_rectangle(
+            (x, y, x + width, y + height), radius=12, fill=1, outline=0, width=2
         )
+        c.centered_text(center, y + 10, tile["label"], 16, width - 24)
+        draw_tile_icon(c.draw, center - 32, y + 32, tile["icon"])
+        value = clean(tile["value"]) + (
+            " " + tile["unit"] if tile.get("unit") and tile["value"] != "–" else ""
+        )
+        top = y + 106
+        available = height - 118
+        size = min(42, available)
+        lines = []
+        while size >= 18:
+            lines = c.lines(value, width - 24, size, True)
+            if len(lines) * (size + 4) - 4 <= available:
+                break
+            size -= 2
+        size = max(18, size)
+        max_lines = max(1, (available + 4) // (size + 4))
+        lines = c.lines(value, width - 24, size, True)
+        for i, line in enumerate(lines[:max_lines]):
+            if i == max_lines - 1 and len(lines) > max_lines:
+                line = line.rstrip() + "…"
+            while line and font(size, True).getlength(line) > width - 24:
+                line = line[:-2] + "…"
+            c.text(
+                center - font(size, True).getlength(line) / 2,
+                top + i * (size + 4),
+                line,
+                size,
+                True,
+                width - 24,
+            )

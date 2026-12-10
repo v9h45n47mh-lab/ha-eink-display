@@ -73,7 +73,7 @@ class ManagementView(BaseView):
     async def post(self, request, entry_id, action):
         self.admin(request)
         runtime = self.runtime(entry_id)
-        if action in ("weather_preview", "train_preview"):
+        if action in ("dashboard_preview", "weather_preview", "train_preview"):
             try:
                 settings = validate(await request.json())
             except (ValueError, TypeError) as error:
@@ -84,7 +84,7 @@ class ManagementView(BaseView):
             draft.battery = runtime.battery
             now = dt_util.utcnow().astimezone(ZoneInfo(self.hass.config.time_zone))
             snapshot = await draft.snapshot(
-                now, "wetter" if action == "weather_preview" else "fahrplan"
+                now, "fahrplan" if action == "train_preview" else "wetter"
             )
             png = await self.hass.async_add_executor_job(render, snapshot, settings)
             return web.json_response(
