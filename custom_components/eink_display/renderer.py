@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .tile_icons import draw_tile_icon
 
 WIDTH, HEIGHT = 800, 480
+DASHBOARD_VALUE_SIZE = 28
 FONTS = Path(__file__).parent / "fonts"
 
 
@@ -123,14 +124,14 @@ def render(snapshot, settings):
         output = BytesIO()
         canvas.image.save(output, format="PNG", optimize=True)
         return output.getvalue()
-    title = settings["train_title"] if page == "fahrplan" else settings["dashboard_title"]
-    canvas.text(20, 15, title, 30, True, 550)
-    canvas.text(620, 19, now.strftime("%d.%m.%Y"), 22, width=160)
-    canvas.rule(58)
     if page == "fahrplan":
+        canvas.text(20, 15, settings["train_title"], 30, True, 550)
+        canvas.text(620, 19, now.strftime("%d.%m.%Y"), 22, width=160)
+        canvas.rule(58)
         render_trains(canvas, snapshot, settings)
     elif page == "wetter":
         render_dashboard(canvas, snapshot)
+        canvas.centered_text(400, 450, now.strftime("%d.%m.%Y"))
     canvas.rule(438)
     updated = parse_date(snapshot.get("train_updated"), now.tzinfo) if page == "fahrplan" else now
     canvas.text(20, 450, "Stand: " + (updated.strftime("%H:%M") if updated else "–"), 18)
@@ -266,35 +267,28 @@ def render_dashboard(c, snapshot):
     columns = 1 if len(tiles) == 1 else 2 if len(tiles) in (2, 4) else 3
     rows = (len(tiles) + columns - 1) // columns
     gap = 12
-    width, height = (760 - gap * (columns - 1)) // columns, (350 - gap * (rows - 1)) // rows
+    width, height = (760 - gap * (columns - 1)) // columns, (406 - gap * (rows - 1)) // rows
     for index, tile in enumerate(tiles):
         x = 20 + (index % columns) * (width + gap)
-        y = 76 + (index // columns) * (height + gap)
+        y = 20 + (index // columns) * (height + gap)
         center = x + width // 2
         c.draw.rounded_rectangle(
             (x, y, x + width, y + height), radius=12, fill=1, outline=0, width=2
         )
-        c.centered_text(center, y + 10, tile["label"], 16, width - 24)
-        draw_tile_icon(c.draw, center - 32, y + 32, tile["icon"])
+        draw_tile_icon(c.draw, center - 32, y + 24, tile["icon"])
         value = clean(tile["value"]) + (
             " " + tile["unit"] if tile.get("unit") and tile["value"] != "–" else ""
         )
-        top = y + 106
-        available = height - 118
-        size = min(42, available)
-        lines = []
-        while size >= 18:
-            lines = c.lines(value, width - 24, size, True)
-            if len(lines) * (size + 4) - 4 <= available:
-                break
-            size -= 2
-        size = max(18, size)
+        top = y + 104
+        available = height - 116
+        size = DASHBOARD_VALUE_SIZE
+        text_width = width - 16
         max_lines = max(1, (available + 4) // (size + 4))
-        lines = c.lines(value, width - 24, size, True)
+        lines = c.lines(value, text_width, size, True)
         for i, line in enumerate(lines[:max_lines]):
             if i == max_lines - 1 and len(lines) > max_lines:
                 line = line.rstrip() + "…"
-            while line and font(size, True).getlength(line) > width - 24:
+            while line and font(size, True).getlength(line) > text_width:
                 line = line[:-2] + "…"
             c.text(
                 center - font(size, True).getlength(line) / 2,
@@ -302,5 +296,5 @@ def render_dashboard(c, snapshot):
                 line,
                 size,
                 True,
-                width - 24,
+                text_width,
             )

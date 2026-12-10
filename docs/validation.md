@@ -1,11 +1,11 @@
-# Prüfprotokoll 0.8.0
+# Prüfprotokoll 0.8.1
 
 Stand: 10. Dezember 2026.
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| Python 3.14 / Home Assistant 2026.12.1 | 193 Tests bestanden |
-| JavaScript-Oberfläche, Node 24 / jsdom 31.0.1 | 14 Tests bestanden |
+| Python 3.14 / Home Assistant 2026.12.1 | 207 Tests bestanden |
+| JavaScript-Oberfläche, Node 24 / jsdom 31.0.1 | 15 Tests bestanden |
 | Chromium, 390/1100 px, hell/dunkel | 4 Kombinationen: Wetter ohne Vorhersageoptionen, eigener Dashboardreiter, PV-Kachel mit Symbol und Quelle, Sechs-Kachel-Grenze, Sortieren, Vorschau und Speichern; bestehende Zeitplan-, Fahrplan- und Akkuabläufe; kein horizontaler Überlauf |
 | Unverändertes HA UI Kit 1.18.1 | unverändert aus 0.3.0 übernommen |
 | Python-Imports, Ruff und JavaScript-Syntax | bestanden |
@@ -41,3 +41,6 @@ Neu in 0.7.0: 173 Python-Tests und 11 DOM-Tests erfolgreich. Die Wetterseite ruf
 
 
 Neu in 0.8.0: 193 Python- und 14 DOM-Tests erfolgreich. Migration entfernt Vorhersageoptionen und erhält Stationsquellen, stabile Wetterreferenzen, Zeitpläne und Fahrplan-Fußzeile. Geprüft sind bis zu sechs Kacheln, freie Symbole und Werte, heutiges Essen unabhängig von der angezeigten Planwoche, Mitternacht, Gerichtkatalog, fehlende/mehrdeutige Quellen und wechselnder Spülmaschinendienst. Schloss-/Fensterzustände, PV-Nullwerte, negative Werte, Einheiten, Attribute und Ausfälle werden korrekt dargestellt. Keine Dashboard-Service- oder Vorhersageaufrufe, keine Quellenauswertung bei Display aus. Renderingtests prüfen 0–6 Kacheln, lange Texte einschließlich zweizeiliger Gerichtnamen und Symbolgrenzen. Native Dashboardbilder sowie mobile/weite Konfiguration und Kacheleditor wurden visuell geprüft. Empfängerfirmware unverändert; kein neuer physischer Gerätetest.
+
+
+Neu in 0.8.1: 207 Python- und 15 DOM-Tests erfolgreich. Alle Kachelwerte verwenden dieselbe Schriftgröße, lange Werte bleiben innerhalb der Kacheln; Titel und Kachelnamen werden nicht gezeichnet. Essensauswahl geprüft vor/ab 13 Uhr, um Mitternacht, bei Jahreswechsel und Zeitumstellung, für aktuelle und ältere Essensplanerdaten sowie fehlende morgige Gerichte. Eine aktive Essenskachel wird auch bei täglichem Bildintervall um 13 Uhr neu erzeugt. Durchsuchbare Datenquellen prüfen Name/Entitäts-ID, Groß-/Kleinschreibung, Tastaturauswahl, keine Treffer, Abbruch, Persistenz und Ablehnung unbestätigten Suchtexts. Chromium prüft Filter und Auswahl in vier Breiten-/Theme-Kombinationen. Native 800×480-Kachelansicht und mobile Quellenfilter visuell kontrolliert. Zusätzliches Auto-Symbol auf Begrenzung geprüft und im Kacheleditor auswählbar. Kein physischer Gerätetest.

@@ -3,6 +3,7 @@
 import math
 import re
 from copy import deepcopy
+from datetime import timedelta
 
 from .const import DEFAULTS
 from .weather import observations
@@ -21,6 +22,7 @@ ICONS = {
     "window": "Fenster",
     "door": "Tür",
     "solar": "Solaranlage",
+    "car": "Auto",
     "battery": "Batterie",
     "power": "Energie",
     "home": "Haus",
@@ -64,6 +66,7 @@ def normalize_dashboard(value):
         "weather_show_condition",
         "weather_layout",
         "weather_title",
+        "dashboard_title",
     ):
         data.pop(key, None)
     fields = data.setdefault("weather_fields", deepcopy(DEFAULTS["weather_fields"]))
@@ -87,9 +90,6 @@ def normalize_dashboard(value):
 
 
 def validate_dashboard(data):
-    title = data["dashboard_title"]
-    if not isinstance(title, str) or not 1 <= len(title.strip()) <= 80:
-        raise ValueError("Dashboardtitel: 1 bis 80 Zeichen.")
     tiles = data["dashboard_tiles"]
     if not isinstance(tiles, list) or len(tiles) > 6:
         raise ValueError("Auf dem Dashboard sind höchstens sechs Kacheln möglich.")
@@ -151,9 +151,9 @@ def meal_source(states, entity):
     return candidates[0] if len(candidates) == 1 else None
 
 
-def meal_today(state, now):
+def meal_for_date(state, day):
     attrs = state.attributes
-    date = now.date().isoformat()
+    date = day.isoformat()
     if isinstance(attrs.get("entries"), dict):
         entry = attrs["entries"].get(date)
     elif isinstance(attrs.get("days"), list):
@@ -170,7 +170,7 @@ def meal_today(state, now):
     if entry is None:
         return "Nicht geplant"
     if not isinstance(entry, dict):
-        raise ValueError("Ungültiger Eintrag für heute")
+        raise ValueError("Ungültiger Essensplaneintrag")
     title = entry.get("title")
     if not title and entry.get("meal_id") and isinstance(attrs.get("meals"), list):
         title = next(
@@ -182,7 +182,7 @@ def meal_today(state, now):
             None,
         )
     if not isinstance(title, str) or not title.strip():
-        raise ValueError("Gericht für heute hat keinen Namen")
+        raise ValueError("Gericht hat keinen Namen")
     return " ".join(title.split())
 
 
@@ -284,6 +284,10 @@ def dashboard_values(settings, states, now):
         elif kind == "text":
             value["value"] = tile["value"]
         else:
+            if kind == "meal":
+                tomorrow = now.hour >= 13
+                day = now.date() + timedelta(days=int(tomorrow))
+                value["label"] = "Essen morgen" if tomorrow else "Essen heute"
             state = (
                 meal_source(states, tile["entity"])
                 if kind == "meal"
@@ -293,7 +297,7 @@ def dashboard_values(settings, states, now):
                 if state is None or state.state in ("unknown", "unavailable"):
                     raise ValueError("Quelle fehlt oder ist nicht verfügbar")
                 if kind == "meal":
-                    value["value"] = meal_today(state, now)
+                    value["value"] = meal_for_date(state, day)
                 else:
                     value["value"], value["unit"] = entity_reading(tile, state)
             except ValueError, TypeError:

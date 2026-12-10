@@ -1,10 +1,10 @@
-import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, weekdayPicker, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
+import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, combobox, weekdayPicker, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
 
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 const pages = {fahrplan:'Fahrplan', wetter:'Dashboard', off:'Display aus'};
 const metrics = {temperature:'Temperatur',apparent_temperature:'Gefühlt',humidity:'Luftfeuchte',wind_speed:'Wind',wind_gust_speed:'Windböen',wind_bearing:'Windrichtung',pressure:'Luftdruck',precipitation:'Regen',uv_index:'UV-Index',illuminance:'Helligkeit',custom:'Eigener Messwert'};
-const tileKinds = {weather:'Wettermesswert',meal:'Essen heute',dishwasher:'Spülmaschinendienst',energy:'PV / Energie',entity:'Entitätswert / Hausstatus',text:'Eigener Text'};
-const tileIcons = {temperature:'Temperatur',humidity:'Luftfeuchte',wind:'Wind',rain:'Regen',pressure:'Luftdruck',sun:'Sonne',brightness:'Helligkeit',meal:'Essen',dishwasher:'Spülmaschine',lock:'Schloss',window:'Fenster',door:'Tür',solar:'Solaranlage',battery:'Batterie',power:'Energie',home:'Haus',person:'Person',plug:'Steckdose',info:'Information'};
+const tileKinds = {weather:'Wettermesswert',meal:'Essen heute / morgen',dishwasher:'Spülmaschinendienst',energy:'PV / Energie',entity:'Entitätswert / Hausstatus',text:'Eigener Text'};
+const tileIcons = {temperature:'Temperatur',humidity:'Luftfeuchte',wind:'Wind',rain:'Regen',pressure:'Luftdruck',sun:'Sonne',brightness:'Helligkeit',meal:'Essen',dishwasher:'Spülmaschine',lock:'Schloss',window:'Fenster',door:'Tür',solar:'Solaranlage',car:'Auto',battery:'Batterie',power:'Energie',home:'Haus',person:'Person',plug:'Steckdose',info:'Information'};
 const weekdays = ['Mo','Di','Mi','Do','Fr','Sa','So'];
 const clone = value => JSON.parse(JSON.stringify(value));
 const pageOptions = Object.entries(pages).map(([value,label]) => ({value,label}));
@@ -116,7 +116,22 @@ class EinkDisplayPanel extends HTMLElement {
   input(key,label,type='text',extra={}) { return field({id:key,name:key,label,type,value:this.draft[key],...extra}); }
   select(key,label,options,extra={}) { return selectField({id:key,name:key,label,value:this.draft[key],options,...extra}); }
   entitySelect(key,label,domain) {
-    return this.select(key,label,[{value:'',label:'Keine'},...this.entities(domain,this.draft[key]).map(e=>({...e,label:e.label+' · '+e.value}))]);
+    return this.sourceSelect({id:key,label,value:this.draft[key],setting:key,options:[{value:'',label:'Keine'},...this.entities(domain,this.draft[key])]});
+  }
+  sourceSelect({id,label,value,options,setting='',hint=''}) {
+    const selected=options.find(option=>option.value===value);
+    return '<div data-source-field="'+escape(id)+'" data-source-setting="'+escape(setting)+'">'+
+      '<input type="hidden" id="'+escape(id)+'" value="'+escape(value)+'">'+
+      combobox({id:id+'-search',label,selected:value,value:selected?.label||value,items:options,action:'source-select',placeholder:'Name oder Entitäts-ID eingeben …'})+
+      (hint?'<p class="hint">'+escape(hint)+'</p>':'')+'</div>';
+  }
+  sourceSelectionError(scope=this.shadowRoot) {
+    return [...scope.querySelectorAll('[data-source-field]')].some(wrapper=>{
+      if(wrapper.closest('dialog')&&!wrapper.closest('dialog').open)return false;
+      const value=wrapper.querySelector('input[type="hidden"]').value;
+      const option=[...wrapper.querySelectorAll('[data-ui-option]')].find(item=>item.dataset.value===value);
+      return wrapper.querySelector('[role="combobox"]').value!==option?.dataset.label;
+    }) ? 'Bitte die Datenquelle aus der gefilterten Liste auswählen.' : '';
   }
   alternativeOptions() { return [{value:'',label:'Keine'},...pageOptions.filter(p=>p.value!=='off')]; }
   intervals(group) { return group === 'weekly' ? this.draft.weekly_schedule : this.draft.exception_schedule; }
@@ -206,7 +221,7 @@ class EinkDisplayPanel extends HTMLElement {
     this.editing={kind:'weather',index};
     this.openEditor('Wettermesswert',selectField({id:'weather-metric',label:'Messgröße',value:item.metric,options:Object.entries(metrics).map(([value,label])=>({value,label}))})+
       field({id:'weather-label',label:'Beschriftung',value:item.label,maxLength:30})+
-      selectField({id:'weather-sensor',label:'Datenquelle',value:item.entity,options:[{value:'',label:'Aus Wetter-Entität'},...this.entities('sensor',item.entity).map(e=>({...e,label:e.label+' · '+e.value}))],hint:'Regen, Helligkeit und eigene Messwerte benötigen einen Sensor. Der Sensor liefert Wert und Einheit.'})+
+      this.sourceSelect({id:'weather-sensor',label:'Datenquelle',value:item.entity,options:[{value:'',label:'Aus Wetter-Entität'},...this.entities('sensor',item.entity).map(e=>({...e,label:e.label+' · '+e.value}))],hint:'Regen, Helligkeit und eigene Messwerte benötigen einen Sensor. Der Sensor liefert Wert und Einheit.'})+
       field({id:'weather-decimals',label:'Nachkommastellen',type:'number',value:item.decimals,min:0,max:2,step:1}));
   }
   tileLabel(tile) {
@@ -220,8 +235,7 @@ class EinkDisplayPanel extends HTMLElement {
   dashboardContent() {
     const tiles=this.draft.dashboard_tiles;
     return section({id:'dashboard-page',title:'Dashboard gestalten',content:
-      this.input('dashboard_title','Seitentitel','text',{maxLength:80})+
-      '<p class="hint">Bis zu sechs Kacheln mit Symbol und Wert. Die Liste bestimmt die Reihenfolge auf dem Display: von links nach rechts, dann die nächste Zeile. Wetterquellen bearbeitest du im Reiter Wetter.</p>'})+
+      '<p class="hint">Bis zu sechs Kacheln mit Symbol und Wert in gleicher Schriftgröße, ohne Überschrift oder Kachelbeschriftungen. Die Liste bestimmt die Reihenfolge auf dem Display: von links nach rechts, dann die nächste Zeile. Wetterquellen bearbeitest du im Reiter Wetter.</p>'})+
       section({id:'dashboard-tiles',title:tiles.length+' / 6 Kacheln',content:
         tiles.map((tile,index)=>row({title:this.tileLabel(tile),description:tileKinds[tile.kind]+(tile.entity?' · '+tile.entity:tile.kind==='meal'?' · Essensplaner automatisch':''),trailing:
           iconButton({icon:'edit',label:'Kachel bearbeiten',action:'edit-tile',data:{index}})+
@@ -247,13 +261,13 @@ class EinkDisplayPanel extends HTMLElement {
   paintTileEditor() {
     const tile=this.editing.tile,weather=tile.kind==='weather';
     let content=selectField({id:'tile-kind',label:'Kachelart',value:tile.kind,options:Object.entries(tileKinds).map(([value,label])=>({value,label}))})+
-      field({id:'tile-label',label:weather?'Beschriftung (leer = Messwert)':'Beschriftung',value:tile.label,maxLength:30})+
+      field({id:'tile-label',label:weather?'Name in der Konfiguration (leer = Messwert)':'Name in der Konfiguration',value:tile.label,maxLength:30})+
       selectField({id:'tile-icon',label:'Symbol',value:tile.icon,options:[...(weather?[{value:'',label:'Passend zum Wettermesswert'}]:[]),...Object.entries(tileIcons).map(([value,label])=>({value,label}))]});
     if(weather)content+=selectField({id:'tile-weather',label:'Wettermesswert',value:tile.weather_id,options:[{value:'',label:'Bitte wählen'},...this.draft.weather_fields.map(f=>({value:f.id,label:f.label}))]});
     else if(tile.kind==='text')content+=field({id:'tile-value',label:'Anzuzeigender Text',value:tile.value,maxLength:240});
     else {
-      content+=selectField({id:'tile-entity',label:'Datenquelle',value:tile.entity,options:[{value:'',label:tile.kind==='meal'?'Essensplaner automatisch erkennen':'Bitte wählen'},...this.tileEntities(tile.kind,tile.entity)]});
-      if(tile.kind==='meal')content+='<p class="hint">Zeigt das Gericht für heute aus dem Essensplaner. Bei mehreren Essensplanern bitte die Quelle auswählen. Ist nichts eingetragen, erscheint „Nicht geplant“.</p>';
+      content+=this.sourceSelect({id:'tile-entity',label:'Datenquelle',value:tile.entity,options:[{value:'',label:tile.kind==='meal'?'Essensplaner automatisch erkennen':'Bitte wählen'},...this.tileEntities(tile.kind,tile.entity)]});
+      if(tile.kind==='meal')content+='<p class="hint">Zeigt vor 13 Uhr das heutige Gericht und ab 13 Uhr das Gericht für morgen aus dem Essensplaner (HA-Ortszeit). Bei mehreren Essensplanern bitte die Quelle auswählen. Ist nichts eingetragen, erscheint „Nicht geplant“.</p>';
       if(tile.kind==='dishwasher')content+='<p class="hint">Die Person, die als Nächstes ausräumt – normalerweise aus input_select.spuelmaschine_dienst.</p>';
       if(['entity','energy'].includes(tile.kind))content+=
         field({id:'tile-attribute',label:'Attribut (optional)',value:tile.attribute,maxLength:120,hint:'Leer = Zustand der Entität. Für ein Attribut den Namen angeben, z. B. current_power oder power.value.'})+
@@ -325,6 +339,8 @@ class EinkDisplayPanel extends HTMLElement {
     const root=this.shadowRoot, value=id=>root.getElementById(id).value;
     const checked=id=>[...root.getElementById(id).querySelectorAll('input[type="checkbox"]:checked')].map(e=>e.value);
     const editor=this.editing;
+    const sourceError=this.sourceSelectionError(root.querySelector('#editor'));
+    if(sourceError){root.querySelector('#editor-error').textContent=sourceError;return;}
     if(editor.kind==='interval') {
       const item={days:checked('interval-days').map(Number),start:value('interval-start'),page:value('interval-page'),alternative_page:value('interval-page')==='off'?'':value('interval-alternative'),interval:value('interval-page')==='off'?null:Number(value('interval-frequency'))*60};
       if(!item.days.length || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item.start) || (item.page!=='off'&&(!Number.isInteger(item.interval)||item.interval<60||item.interval>86400))) {
@@ -357,8 +373,9 @@ class EinkDisplayPanel extends HTMLElement {
     }
     root.querySelector('#editor').close(); this.render();
   }
-  handle({action,data,checked,value}) {
+  handle({action,data,checked,value,element}) {
     if(this.busy) return;
+    if(action==='source-select'){const wrapper=element.closest('[data-source-field]');this.shadowRoot.getElementById(wrapper.dataset.sourceField).value=value;if(wrapper.dataset.sourceSetting){this.draft[wrapper.dataset.sourceSetting]=value;this.dirty();}return;}
     if(action==='menu') return this.dispatchEvent(new CustomEvent('hass-toggle-menu',{bubbles:true,composed:true}));
     if(action==='navigate') {this.tab=data.page;this.render();this.preview();return;}
     if(action==='schedule-toggle') {this.draft.schedule_enabled=checked;this.render();return;}
@@ -385,6 +402,7 @@ class EinkDisplayPanel extends HTMLElement {
   }
   async action(name) {
     if(this.busy || !this.selected) return;
+    if(['save','weather-preview','train-preview','dashboard-preview'].includes(name)){const error=this.sourceSelectionError();if(error){this.message(error,true);return;}}
     if(name==='firmware' && this.changed) {this.message('Bitte die Änderungen zuerst speichern.',true);return;}
     this.busy=true; const id=this.selected.id;
     const controls=[...this.shadowRoot.querySelectorAll('button,input,select,textarea')].map(node=>[node,node.disabled]);

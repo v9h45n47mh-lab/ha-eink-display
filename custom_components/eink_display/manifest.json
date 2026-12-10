@@ -1,7 +1,7 @@
 {
   "domain": "eink_display",
   "name": "E-Ink Display Manager",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "codeowners": [
     "@v9h45n47mh-lab"
   ],

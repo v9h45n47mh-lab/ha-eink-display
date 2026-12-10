@@ -22,8 +22,10 @@ def test_native_monochrome_pages(page, now, trips):
     assert image.mode == "1"
     assert {value for _, value in image.getcolors()} == {0, 255}
     # The full-width separators occupy the usable display area.
-    assert image.getpixel((20, 58)) == 0
-    assert image.getpixel((779, 58)) == 0
+    assert image.getpixel((20, 438)) == 0
+    assert image.getpixel((779, 438)) == 0
+    if page == "fahrplan":
+        assert image.getpixel((20, 58)) == 0
     assert image.getpixel((0, 0)) == 255
 
 

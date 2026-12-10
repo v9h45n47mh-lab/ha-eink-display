@@ -11,7 +11,7 @@ from PIL import Image, ImageChops
 
 from custom_components.eink_display.const import DEFAULTS, PAGES
 from custom_components.eink_display.dashboard import ICONS, dashboard_values
-from custom_components.eink_display.renderer import Canvas, font, render
+from custom_components.eink_display.renderer import DASHBOARD_VALUE_SIZE, Canvas, font, render
 from custom_components.eink_display.select import PageSelect
 from custom_components.eink_display.settings import validate
 from custom_components.eink_display.tile_icons import draw_tile_icon
@@ -33,10 +33,11 @@ def plan(hass, entries, entity="sensor.essensplaner_wochenplan", **attrs):
 def test_upgrade_preserves_measurements_and_schedule_but_drops_all_forecasts(version):
     old = deepcopy(DEFAULTS)
     for key in ("dashboard_title", "dashboard_tiles"):
-        old.pop(key)
+        old.pop(key, None)
     for field in old["weather_fields"]:
         field.pop("id")
     old.update(
+        dashboard_title="Alter Titel",
         weather_title="Wetter",
         weather_forecast_days=3,
         weather_forecast_hours=3,
@@ -50,7 +51,7 @@ def test_upgrade_preserves_measurements_and_schedule_but_drops_all_forecasts(ver
     original = deepcopy(old)
     new = validate(old, migrate=True)
     assert old == original
-    assert new["dashboard_title"] == "Dashboard"
+    assert "dashboard_title" not in new
     assert new["weather_fields"][0]["metric"] == "temperature"
     assert new["weekly_schedule"] == original["weekly_schedule"]
     assert [t["kind"] for t in new["dashboard_tiles"]] == ["weather"] * 3 + ["meal", "dishwasher"]
@@ -106,6 +107,7 @@ def test_dashboard_page_label_keeps_existing_protocol_key(runtime):
 
 
 async def test_meal_auto_reads_actual_today_not_visible_week(hass, now):
+    now = now.replace(hour=12)
     settings = configured(source("meal", "", label="Essen heute", icon="meal"))
     plan(
         hass,
@@ -279,11 +281,13 @@ def test_one_to_six_tiles_fit_display_and_long_values_wrap(count, now):
             )
         )
     assert image.size == (800, 480) and image.mode == "1"
-    assert any(value == "Dashboard" for _, _, value, _, _ in calls)
+    assert not any(value in ("Dashboard", "Spülmaschinendienst") for _, _, value, _, _ in calls)
+    if count:
+        assert {size for _, y, _, size, _ in calls if y < 438} == {DASHBOARD_VALUE_SIZE}
     for x, y, text, size, bold in calls:
         assert x >= 20 and x + font(size, bold).getlength(text) <= 781
         assert y + size < 480
-        if 76 <= y < 438:
+        if 20 <= y < 438:
             assert y + size < 427
     assert any(value == "74 %" for _, _, value, _, _ in calls)
 
@@ -303,6 +307,51 @@ def test_meal_name_uses_both_available_lines_with_six_tiles(now):
         render({"page": "wetter", "now": now, "dashboard_tiles": tiles}, validate({}))
     first_tile_lines = [
         call.args[2] for call in drawn.call_args_list
-        if 20 <= call.args[0] < 265 and 182 <= call.args[1] < 245
+        if 20 <= call.args[0] < 265 and 124 <= call.args[1] < 217
     ]
     assert " ".join(first_tile_lines) == title
+
+
+@pytest.mark.parametrize("storage", ["entries", "days"])
+@pytest.mark.parametrize("timestamp,offset", [
+    ("2026-12-10T12:59:59", 0), ("2026-12-10T13:00:00", 1),
+    ("2026-12-10T23:59:59", 1), ("2026-12-11T00:00:00", 0),
+    ("2026-12-31T13:00:00", 1), ("2026-03-29T13:00:00", 1),
+])
+async def test_meal_switches_at_local_thirteen(storage, timestamp, offset, hass):
+    now = datetime.fromisoformat(timestamp).replace(tzinfo=ZoneInfo("Europe/Berlin"))
+    day = now.date()
+    entries = {day.isoformat(): {"title": "Heute"},
+               (day + timedelta(days=1)).isoformat(): {"title": "Morgen"}}
+    attrs = {"meals": [], storage: entries if storage == "entries" else
+             [{"date": date, "entry": entry} for date, entry in entries.items()]}
+    hass.states.async_set("sensor.meals", "2", attrs)
+    settings = configured(source("meal", "sensor.meals"))
+    values, warnings = dashboard_values(settings, hass.states, now)
+    assert values[0]["value"] == ("Morgen" if offset else "Heute")
+    assert values[0]["label"] == ("Essen morgen" if offset else "Essen heute")
+    assert not warnings
+
+
+async def test_no_tomorrow_meal_does_not_fall_back_to_today(hass, now):
+    plan(hass, {now.date().isoformat(): {"title": "Heute"}})
+    values, warnings = dashboard_values(configured(source("meal", "")), hass.states, now)
+    assert values[0]["value"] == "Nicht geplant" and not warnings
+    hass.states.async_set("sensor.essensplaner_wochenplan", "unavailable")
+    values, warnings = dashboard_values(configured(source("meal", "")), hass.states, now)
+    assert values[0]["value"] == "Nicht verfügbar" and warnings
+
+
+async def test_meal_renders_at_thirteen_even_with_daily_refresh(runtime, hass, now):
+    runtime.settings = configured(source("meal", ""), page="wetter", schedule_enabled=False,
+                                  slow_interval=86400)
+    plan(hass, {now.date().isoformat(): {"title": "Heute"},
+                (now.date() + timedelta(days=1)).isoformat(): {"title": "Morgen"}})
+    with patch("custom_components.eink_display.runtime.dt_util.utcnow", return_value=now-timedelta(seconds=1)):
+        await runtime.ensure()
+    before = runtime.revision
+    assert runtime.due == now.timestamp()
+    with patch("custom_components.eink_display.runtime.dt_util.utcnow", return_value=now):
+        await runtime.ensure()
+    assert runtime.revision != before
+    assert runtime.due == (now+timedelta(days=1)).replace(hour=0).timestamp()

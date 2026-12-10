@@ -9,7 +9,6 @@
   "train_show_messages": true,
   "battery_entity": "",
   "weather_entity": "",
-  "dashboard_title": "Dashboard",
   "dashboard_tiles": [
     {
       "kind": "weather",

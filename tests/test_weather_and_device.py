@@ -87,7 +87,6 @@ async def test_invalid_sensor_values_are_not_numbers(value, runtime, hass, now):
 @pytest.mark.parametrize(
     "change",
     [
-        {"dashboard_title": " "},
         {"weather_fields": DEFAULTS["weather_fields"] * 3},
         {"weather_fields": [{"metric": "custom", "entity": "", "label": "X", "decimals": 0}]},
         {

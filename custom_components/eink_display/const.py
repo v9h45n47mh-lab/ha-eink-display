@@ -1,7 +1,7 @@
 """Constants for E-Ink Display Manager."""
 
 DOMAIN = "eink_display"
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 NAME = "E-Ink Display Manager"
 PAGES = {
     "fahrplan": "Fahrplan",
@@ -19,7 +19,6 @@ DEFAULTS = {
     "train_show_messages": True,
     "battery_entity": "",
     "weather_entity": "",
-    "dashboard_title": "Dashboard",
     "dashboard_tiles": [
         {"kind": "weather", "weather_id": "weather-1"},
         {"kind": "weather", "weather_id": "weather-2"},

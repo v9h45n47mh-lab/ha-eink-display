@@ -153,6 +153,10 @@ def plan_due(now, settings, selection, events=None):
     for day_delta in (0, 1):
         day = now.date() + timedelta(days=day_delta)
         edges = {0, 1440}
+        if selection["page"] == "wetter" and any(
+            tile["kind"] == "meal" for tile in settings.get("dashboard_tiles", [])
+        ):
+            edges.add(13 * 60)
         if settings["schedule_enabled"]:
             edges |= {minute(row["start"]) for row in rows if day.weekday() in row["days"]}
         for edge in edges:

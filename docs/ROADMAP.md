@@ -1,3 +1,11 @@
+# In Version 0.8.1 umgesetzt
+
+- Auto-Symbol zusätzlich im Kacheleditor wählbar.
+
+- Keine Dashboardüberschrift und keine Kachelbeschriftungen: nur Symbol und Wert, alle Kachelwerte fest 28 px. Datum wandert in die Fußzeile.
+- Essenskachel vor 13 Uhr für heute, ab 13 Uhr für morgen; automatische Aktualisierung an der Zeitgrenze auch bei langen Intervallen.
+- Datenquellen direkt im Auswahlfeld nach Name oder Entitäts-ID suchen und filtern; auch per Tastatur auswählbar. Gilt für Dashboard, Wetter, Fahrplan, Kalender und Akkuquelle.
+
 # In Version 0.8.0 umgesetzt
 
 - Dashboard ersetzt die Wetteransicht; keine Wettervorhersage oder aktuelle Zustandszeile.

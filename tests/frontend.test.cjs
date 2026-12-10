@@ -10,6 +10,7 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const slot=()=>({days:[0,1,2,3,4,5,6],start:'00:00',page:'fahrplan',alternative_page:'wetter',interval:300});
 async function setup() {
   const dom=new JSDOM('<!doctype html><body></body>',{runScripts:'outside-only',pretendToBeVisual:true,url:'http://ha.test'});
+  dom.window.HTMLElement.prototype.scrollIntoView=function(){};
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
   const config=JSON.parse(fs.readFileSync('tests/fixtures/settings.json','utf8'));
@@ -27,7 +28,7 @@ async function setup() {
   await flush();
   return {dom,element,root:element.shadowRoot,calls};
 }
-function change(dom,node,value){node.value=value;node.dispatchEvent(new dom.window.Event('input',{bubbles:true,composed:true}));}
+function change(dom,node,value){if(node.type==='hidden'&&node.closest('[data-source-field]')){const wrapper=node.closest('[data-source-field]');const option=[...wrapper.querySelectorAll('[data-ui-option]')].find(o=>o.dataset.value===value);change(dom,wrapper.querySelector('[role=combobox]'),option.dataset.label);option.click();return;}node.value=value;node.dispatchEvent(new dom.window.Event('input',{bubbles:true,composed:true}));}
 function nav(root,tab){root.querySelector(`[data-action="navigate"][data-page="${tab}"]`).click();}
 
 test('tiles can select PV, attributes, symbols, sort and enforce six slots',async()=>{
@@ -63,9 +64,9 @@ test('custom text and house status are configured without calling services',asyn
   assert.equal(element.draft.dashboard_tiles[5].entity,'lock.front');
   root.querySelector('[data-action="edit-tile"][data-index="5"]').click();
   change(dom,root.querySelector('#tile-kind'),'text');
-  change(dom,root.querySelector('#tile-value'),'Heute um 18 Uhr essen');change(dom,root.querySelector('#tile-icon'),'meal');
+  change(dom,root.querySelector('#tile-value'),'Heute um 18 Uhr essen');change(dom,root.querySelector('#tile-icon'),'car');
   root.querySelector('[data-action="commit-editor"]').click();
-  assert.equal(element.draft.dashboard_tiles[5].value,'Heute um 18 Uhr essen');
+  assert.equal(element.draft.dashboard_tiles[5].value,'Heute um 18 Uhr essen');assert.equal(element.draft.dashboard_tiles[5].icon,'car');
   assert.ok(!calls.some(c=>c.path.includes('services')));
  }finally{dom.window.close();}
 });
@@ -83,19 +84,19 @@ test('weather references survive editing and reordering; deleting removes its ti
  }finally{dom.window.close();}
 });
 
-test('weather has only current measurements and dashboard owns tiles and title',async()=>{
+test('weather has only current measurements and dashboard has no title setting',async()=>{
  const {dom,element,root,calls}=await setup();try{
   nav(root,'weather');
   for(const id of ['weather_forecast_hours','weather_forecast_days','weather_layout','weather_title'])assert.equal(root.getElementById(id),null);
   assert.equal(root.querySelector('[data-action="weather-condition"]'),null);
   nav(root,'dashboard');assert.equal(element.draft.dashboard_tiles.length,5);
-  change(dom,root.querySelector('#dashboard_title'),'Zuhause');
+  assert.equal(root.querySelector('#dashboard_title'),null);
   await element.action('dashboard-preview');
   assert.ok(!root.querySelector('#dashboard-preview').hidden);
-  assert.equal(calls.find(c=>c.path.endsWith('/dashboard_preview')).data.dashboard_title,'Zuhause');
+  assert.ok(!Object.hasOwn(calls.find(c=>c.path.endsWith('/dashboard_preview')).data,'dashboard_title'));
   await element.action('save');
   const saved=calls.find(c=>c.path.endsWith('/settings')).data;
-  assert.equal(saved.dashboard_title,'Zuhause');
+  assert.ok(!Object.hasOwn(saved,'dashboard_title'));
   assert.ok(!Object.hasOwn(saved,'weather_forecast_hours'));
   nav(root,'schedule');assert.equal(root.querySelector('#page option[value="wetter"]').textContent,'Dashboard');
  }finally{dom.window.close();}
@@ -168,13 +169,13 @@ test('one calendar, off hides refresh and alternative; saved cadence is null',as
 
 test('weather sensor mappings and previews stay independent of saved settings',async()=>{
  const {dom,element,root,calls}=await setup();try{
-  nav(root,'dashboard');change(dom,root.querySelector('#dashboard_title'),'Garten');nav(root,'weather');
-  root.querySelector('[data-action="edit-weather"]').click();root.querySelector('#weather-sensor').value='sensor.station_temperature';
+  nav(root,'dashboard');nav(root,'weather');
+  root.querySelector('[data-action="edit-weather"]').click();change(dom,root.querySelector('#weather-sensor'),'sensor.station_temperature');
   root.querySelector('#weather-label').value='Außen';root.querySelector('[data-action="commit-editor"]').click();
   nav(root,'train');nav(root,'weather');await element.action('weather-preview');
   assert.ok(!root.querySelector('#weather-preview').hidden);assert.ok(!calls.some(c=>c.path.endsWith('/settings')));
   await element.action('save');const saved=calls.find(c=>c.path.endsWith('/settings')).data;
-  assert.equal(saved.dashboard_title,'Garten');assert.equal(saved.weather_fields[0].entity,'sensor.station_temperature');
+  assert.ok(!Object.hasOwn(saved,'dashboard_title'));assert.equal(saved.weather_fields[0].entity,'sensor.station_temperature');
  }finally{dom.window.close();}
 });
 
@@ -257,5 +258,33 @@ test('one weather value can be marked for the train footer and follows its field
   root.querySelector('[data-action="weather-train-footer"][data-index="0"]').click();
   root.querySelector('[data-action="delete-weather"][data-index="0"]').click();
   assert.equal(selected().length,0);
+ }finally{dom.window.close();}
+});
+
+
+test('data source combobox filters names and entity IDs, selects with keyboard and rejects unchosen text',async()=>{
+ const {dom,element,root,calls}=await setup();try{
+  nav(root,'train');const input=root.querySelector('#train_entity-search');
+  change(dom,input,'TEMPERATUR');
+  const visible=()=>[...root.querySelectorAll('#train_entity-search-options [data-ui-option]')].filter(o=>!o.hidden);
+  assert.deepEqual(visible().map(o=>o.dataset.value),['sensor.station_temperature']);
+  assert.equal(element.draft.train_entity,'sensor.vrn_schulbahn');
+  await element.action('save');assert.ok(!calls.some(c=>c.path.endsWith('/settings')));
+  change(dom,input,'sensor.station');
+  input.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+  input.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  assert.equal(element.draft.train_entity,'sensor.station_temperature');
+  nav(root,'weather');nav(root,'train');assert.match(root.querySelector('#train_entity-search').value,/Außentemperatur/);
+  await element.action('save');assert.equal(calls.find(c=>c.path.endsWith('/settings')).data.train_entity,'sensor.station_temperature');
+  change(dom,root.querySelector('#train_entity-search'),'nichtvorhanden');
+  assert.equal(visible().length,0);assert.ok(!root.querySelector('#train_entity-search-options [role=status]').hidden);
+  change(dom,root.querySelector('#train_entity'),'');assert.equal(element.draft.train_entity,'');
+  nav(root,'dashboard');root.querySelector('[data-action="add-tile"]').click();
+  change(dom,root.querySelector('#tile-kind'),'entity');change(dom,root.querySelector('#tile-entity-search'),'verworfen');
+  root.querySelector('[data-action="commit-editor"]').click();assert.ok(root.querySelector('#editor').open);
+  assert.match(root.querySelector('#editor-error').textContent,/gefilterten Liste/);
+  root.querySelector('[data-action="cancel-editor"]').click();
+  const savedCount=calls.filter(c=>c.path.endsWith('/settings')).length;
+  await element.action('save');assert.equal(calls.filter(c=>c.path.endsWith('/settings')).length,savedCount+1);
  }finally{dom.window.close();}
 });
