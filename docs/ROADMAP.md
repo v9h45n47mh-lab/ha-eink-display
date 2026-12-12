@@ -1,3 +1,9 @@
+# In Version 0.9.0 umgesetzt
+
+- Das E1001 verwendet mit der neuen ESPHome-Konfiguration Teilaktualisierungen und alle 30 Bildänderungen einen schnellen Vollrefresh.
+- Der Start und ein Wechsel zwischen Fahrplan, Dashboard und ausgeschaltetem Display lösen einen vollständigen Bildaufbau aus.
+- Die Bestätigung an Home Assistant erfolgt nach Abschluss der Treiberaktualisierung. Die Firmware steht unter **Einstellungen → Display und Firmware** bereit.
+
 # In Version 0.8.2 umgesetzt
 
 - Kachelwerte starten mit 28 px. Zu breite Texte werden pro Kachel automatisch kleiner, bis 18 px; kurze Werte bleiben unverändert.

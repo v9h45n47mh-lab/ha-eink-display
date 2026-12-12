@@ -99,7 +99,7 @@ try{
   await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/train-${width}-${dark?'dark':'light'}.png`,fullPage:true});
   await page.getByRole('button',{name:'Einstellungen',exact:true}).click();
   await pick('battery_entity','sensor.eink_battery');
-  await page.getByRole('button',{name:'Display einmalig verbinden',exact:true}).click();
+  await page.getByRole('button',{name:'Display und Firmware',exact:true}).click();
   await check();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:`test-results/settings-${width}-${dark?'dark':'light'}.png`,fullPage:true});
   await page.getByRole('button',{name:'Änderungen speichern',exact:true}).click();
   await page.getByRole('button',{name:'Gespeichert',exact:true}).waitFor();

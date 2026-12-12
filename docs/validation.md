@@ -1,10 +1,10 @@
-# Prüfprotokoll 0.8.2
+# Prüfprotokoll 0.9.0
 
-Stand: 10. Dezember 2026.
+Stand: 12. Dezember 2026.
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| Python 3.14 / Home Assistant 2026.12.1 | 208 Tests bestanden |
+| Python 3.14 / Home Assistant 2026.12.1 | 210 Tests bestanden |
 | JavaScript-Oberfläche, Node 24 / jsdom 31.0.1 | 15 Tests bestanden |
 | Chromium, 390/1100 px, hell/dunkel | 4 Kombinationen: Wetter ohne Vorhersageoptionen, eigener Dashboardreiter, PV-Kachel mit Symbol und Quelle, Sechs-Kachel-Grenze, Sortieren, Vorschau und Speichern; bestehende Zeitplan-, Fahrplan- und Akkuabläufe; kein horizontaler Überlauf |
 | Unverändertes HA UI Kit 1.18.1 | unverändert aus 0.3.0 übernommen |
@@ -17,7 +17,11 @@ Stand: 10. Dezember 2026.
 | Akku-Entität im HA-Starttest | Standardmäßig angelegt; zunächst unbekannt, dann 89 %, 88 % und 0 % per authentifizierter HTTP-Telemetrie; Display bleibt aus und Bildrevision unverändert |
 | Entladen des Konfigurationseintrags | erfolgreich |
 | Vier native 800×480-Vorschauen | Fahrplan mit und ohne Wettermesswert, gemischtes Dashboard und Wetterkacheln erzeugt; ausschließlich Schwarz/Weiß |
-| Empfängerfirmware | unverändert aus 0.3.0; dort mit ESPHome 2026.11.2 validiert und vollständig für ESP32-S3/ESP-IDF kompiliert |
+| Empfängerfirmware 0.9.0 | Mit ESPHome 2026.11.2 validiert und für ESP32-S3 mit ESP-IDF 5.5.6 kompiliert. Der Test mit fiktiven Zugangsdaten erzeugte Factory- und OTA-Dateien. |
+
+Für 0.9.0 wurden über die Geräteschnittstelle die Zuordnung von Seite und Bildrevision, unveränderte Bilder, Änderungen innerhalb einer Seite, Hin- und Rückwechsel, die Ablehnung veralteter Bilder sowie die weiße Ruheansicht geprüft. Der erneute Administrator-Download behält die bestehenden Schlüssel bei. Browserprüfungen schließen die neue Rubrik „Display und Firmware“ ein.
+
+Eine lokale C++-Simulation mit dem von ESPHome erzeugten Code zur Seitenwahl und Bestätigung sowie der Zustandsmaschine des Treibers überprüfte zwei Zyklen mit jeweils einem Vollrefresh und 29 Teilaktualisierungen, Seitenwechsel, „Display aus“ und einen erneuten vollständigen Aufbau nach einer simulierten Treiberwarnung. Die Hardwarezugriffe und Bilddaten waren simuliert. Flackern, Kontrast, Polarität und Geisterbilder müssen am realen Panel beurteilt werden.
 
 Der separate HA-Starttest einschließlich Optionen, Entities, Seitenwahl und Telemetrie stammt aus 0.5.0. Die neue Messwertfunktion wurde in 0.6.0 in den Python-Tests mit echten HA-Zuständen und kontrollierter Uhrzeit geprüft. Beim Starttest war nur die systemweite Netzadapter-Aufzählung durch eine leere Testliste ersetzt, da der isolierte Testrechner keine Betriebssystem-Netzwerkschnittstellen auslesen darf. Home-Assistant-Komponenten, Konfigurationsablauf, Entity-Plattformen und Seitenwahl liefen mit dem echten installierten Home Assistant. Die optionale Systembibliothek libturbojpeg fehlt im Testrechner; der Start und die PNG-Ausgabe der Integration funktionieren ohne sie.
 

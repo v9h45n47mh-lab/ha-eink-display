@@ -17,9 +17,17 @@ Basis: `/api/eink_display/device/<entry_id>`. Alle Anfragen brauchen `X-Eink-Key
 | `POST /telemetry` mit `{battery: 89}` | endlicher Zahlenwert 0–100; ersten gültigen Wert auf aktiver Anzeige sofort zeichnen |
 | `POST /refresh` | aktive Anzeige aus HA-Quellen neu erzeugen; bei Display aus ohne Wirkung |
 
-Die Revision ist ein gekürzter SHA-256-Hash des PNG. Bei unveränderten Bytes wird kein erneuter Panelrefresh ausgelöst. Die Empfängerfirmware übernimmt `loaded_revision` erst nach erfolgreichem Download und dem Displayupdate-Aufruf. Fehlgeschlagene Bestätigungen werden nachgeholt. HTTPS validiert Serverzertifikate; lokale HTTP-Verbindungen benötigen ein vertrauenswürdiges LAN.
+Die Revision ist ein gekürzter SHA-256-Hash des PNG. Bei unveränderten Bytes wird kein erneuter Panelrefresh ausgelöst. Die Firmware ab 0.9.0 übernimmt Bildrevision und Seite erst nach Abschluss der asynchronen Displayaktualisierung. Fehlgeschlagene Bestätigungen werden nachgeholt. HTTPS validiert Serverzertifikate; lokale HTTP-Verbindungen benötigen ein vertrauenswürdiges LAN.
 
-Es gibt keinen Screenshotbrowser und kein HA-Langzeittoken auf dem Gerät. ESPHome ist das Firmware-Bauwerkzeug und der Hardwaretreiber; der Device Builder muss während des Betriebs nicht laufen. Die Firmware aus 0.3.0 ist für 0.8.2 unverändert.
+Es gibt keinen Screenshotbrowser und kein HA-Langzeittoken auf dem Gerät. ESPHome ist das Firmware-Bauwerkzeug und der Hardwaretreiber; der Device Builder muss während des Betriebs nicht laufen. Die bisherigen Empfänger bleiben mit dem Geräteprotokoll kompatibel.
+
+## Teilaktualisierung ab 0.9.0
+
+Die Firmware hält `page` und `revision` aus derselben Statusantwort bis zum Abschluss der Aktualisierung zusammen. Der erste Bildaufbau und jeder Wechsel zwischen `fahrplan`, `wetter` und `off` fordern über `epaper_spi.full_update_next` einen schnellen Vollrefresh an. Der Treiber `Seeed-reTerminal-E1001` zählt danach selbst mit `full_update_every: 30`. Die Statusabfrage im 15-Sekunden-Takt zählt nicht mit. Das PNG wird weiterhin als vollständiges Bild übertragen. Nur die Ansteuerung des Panels ändert sich.
+
+Bei einem Downloadfehler bleibt der letzte bestätigte Stand erhalten. Solange `epaper_spi.is_updating` aktiv ist, bleibt der Bildpuffer reserviert. Bei Treiberfehler oder einer Zeitüberschreitung am Busy-Pin verwirft der Empfänger die lokale Bildkennung und fordert das Bild beim nächsten Abruf vollständig an. Die Bestätigung an Home Assistant ist keine optische Kontrolle.
+
+Das E1001-Modell setzt die Pins für CS, DC, Reset und Busy. GPIO14 hält die ungenutzte microSD-Karte auf dem gemeinsamen SPI-Bus abgewählt. Das binäre PNG ordnet gesetzte Bits Weiß zu und nicht gesetzte Bits Schwarz.
 
 ## Zeitplan und Migration in 0.5.0
 

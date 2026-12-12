@@ -1,4 +1,4 @@
-# E-Ink Display Manager – reTerminal E1001
+# E-Ink Display Manager – reTerminal E1001 – Teilaktualisierung ab 0.9.0
 # Einmal in ESPHome installieren. Inhalte und Zeiten danach in Home Assistant ändern.
 # Enthält gerätespezifische Zugangsdaten: nicht öffentlich weitergeben.
 substitutions:
@@ -56,6 +56,14 @@ json:
 spi:
   clk_pin: GPIO7
   mosi_pin: GPIO9
+
+# Eine eingesteckte microSD-Karte teilt den SPI-Bus mit dem Panel.
+switch:
+  - platform: gpio
+    id: sd_card_cs
+    pin: GPIO14
+    internal: true
+    restore_mode: ALWAYS_ON
 
 i2c:
   scl: GPIO20
@@ -123,6 +131,12 @@ globals:
   - id: loaded_revision
     type: std::string
     initial_value: '""'
+  - id: pending_page
+    type: std::string
+    initial_value: '""'
+  - id: loaded_page
+    type: std::string
+    initial_value: '""'
   - id: downloading
     type: bool
     initial_value: 'false'
@@ -141,12 +155,36 @@ image:
     buffer_size: 65536
     update_interval: never
     on_download_finished:
+      # Erster Bildaufbau und Seitenwechsel starten einen neuen Vollrefresh-Zyklus.
+      - if:
+          condition:
+            lambda: return id(pending_page) != id(loaded_page);
+          then:
+            - epaper_spi.full_update_next: screen
       - component.update: screen
-      - lambda: |-
-          id(loaded_revision) = id(pending_revision);
-          id(acknowledged) = false;
-          id(downloading) = false;
-      - script.execute: acknowledge_image
+      # epaper_spi arbeitet asynchron. Bild und Seite bis zum Ende zusammenhalten.
+      - wait_until:
+          or:
+            - not:
+                epaper_spi.is_updating: screen
+            - lambda: return id(screen).is_failed();
+      - if:
+          condition:
+            lambda: return id(screen).is_failed() || id(screen).status_has_warning();
+          then:
+            - lambda: |-
+                id(loaded_revision).clear();
+                id(loaded_page).clear();
+            - logger.log:
+                level: WARN
+                format: "Displayaktualisierung fehlgeschlagen. Vollbild wird erneut angefordert."
+          else:
+            - lambda: |-
+                id(loaded_revision) = id(pending_revision);
+                id(loaded_page) = id(pending_page);
+                id(acknowledged) = false;
+            - script.execute: acknowledge_image
+      - lambda: id(downloading) = false;
     on_error:
       - lambda: id(downloading) = false;
       - logger.log:
@@ -154,20 +192,13 @@ image:
           format: "Bildabruf fehlgeschlagen; erneuter Versuch folgt."
 
 display:
-  - platform: waveshare_epaper
+  - platform: epaper_spi
     id: screen
-    model: 7.50inv2
-    cs_pin: GPIO10
-    dc_pin: GPIO11
-    reset_pin:
-      number: GPIO12
-      inverted: false
-    busy_pin:
-      number: GPIO13
-      inverted: true
+    model: Seeed-reTerminal-E1001
+    full_update_every: 30
     update_interval: never
     lambda: |-
-      it.image(0, 0, id(screen_image), Color::BLACK, Color::WHITE);
+      it.image(0, 0, id(screen_image), Color::WHITE, Color::BLACK);
 
 interval:
   - interval: 60s
@@ -212,13 +243,16 @@ script:
           on_response:
             - if:
                 condition:
-                  lambda: return response->status_code == 200;
+                  lambda: return response->status_code == 200 && !id(downloading);
                 then:
                   - lambda: |-
+                      id(pending_revision).clear();
                       json::parse_json(body, [](JsonObject root) -> bool {
-                        if (!root["revision"].is<const char *>()) return false;
+                        if (!root["revision"].is<const char *>() || !root["page"].is<const char *>()) return false;
                         std::string revision = root["revision"].as<std::string>();
-                        if (revision.size() != 24) return false;
+                        std::string page = root["page"].as<std::string>();
+                        if (revision.size() != 24 || page.empty()) return false;
+                        id(pending_page) = page;
                         id(pending_revision) = revision;
                         return true;
                       });

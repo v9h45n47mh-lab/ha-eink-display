@@ -1,12 +1,17 @@
+import hashlib
+import json
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 from custom_components.eink_display.const import DOMAIN
 from custom_components.eink_display.http import DeviceView, DisplaysView, ManagementView
 from custom_components.eink_display.image import DisplayImage
+from custom_components.eink_display.settings import validate
 
 
 async def test_cached_render_and_image_entity(runtime, hass, now):
@@ -68,6 +73,74 @@ async def test_device_protocol_permissions_and_ack(runtime, hass):
         ).status == 200
         assert runtime.ack_revision == runtime.revision
         assert runtime.last_ack is not None
+
+
+async def test_receiver_can_distinguish_new_content_from_page_changes(runtime, hass, now):
+    runtime.settings = validate(
+        {
+            "page": "wetter",
+            "schedule_enabled": False,
+            "alternative_page": "fahrplan",
+        }
+    )
+    hass.data[DOMAIN] = {"entries": {runtime.entry.entry_id: runtime}}
+    app = web.Application()
+    view = DeviceView(hass)
+
+    async def handler(request):
+        return await getattr(view, request.method.lower())(request, **request.match_info)
+
+    app.router.add_route("*", view.url, handler)
+    base = "/api/eink_display/device/display-one/"
+    headers = {"X-Eink-Key": "test-key-one"}
+    async with TestClient(TestServer(app), headers=headers) as client:
+        async def frame():
+            status = await (await client.get(base + "status")).json()
+            image = await client.get(base + "image", params={"revision": status["revision"]})
+            assert image.status == 200
+            assert hashlib.sha256(await image.read()).hexdigest()[:24] == status["revision"]
+            return status
+
+        with patch("custom_components.eink_display.runtime.dt_util.utcnow", return_value=now) as clock:
+            first = await frame()
+            assert first["page"] == "wetter"
+            assert await frame() == first
+            clock.return_value = now + timedelta(minutes=1)
+            await client.post(base + "refresh")
+            later = await frame()
+            assert later["page"] == first["page"] and later["revision"] != first["revision"]
+            await client.post(base + "next")
+            train = await frame()
+            assert train["page"] == "fahrplan" and train["revision"] != later["revision"]
+            stale = await client.get(base + "image", params={"revision": later["revision"]})
+            assert stale.status == 409
+            await client.post(base + "previous")
+            assert await frame() == later
+            runtime.entry.options = {"page": "off", "schedule_enabled": False}
+            await runtime.reconfigure()
+            blank = await frame()
+            assert blank["page"] == "off" and blank["revision"] != later["revision"]
+            await client.post(base + "refresh")
+            assert await frame() == blank
+
+
+async def test_existing_receiver_export_preserves_connection_and_requires_admin(runtime, hass):
+    runtime.entry.data.update(api_key="test-api", ota_password="test-ota")
+    hass.data[DOMAIN] = {"entries": {runtime.entry.entry_id: runtime}}
+    view = ManagementView(hass)
+    request = {"hass_user": SimpleNamespace(is_admin=False)}
+    with pytest.raises(web.HTTPForbidden):
+        await view.get(request, runtime.entry.entry_id, "firmware")
+    request["hass_user"].is_admin = True
+    for _ in range(2):
+        response = await view.get(request, runtime.entry.entry_id, "firmware")
+        assert response.headers["Cache-Control"] == "no-store"
+        yaml = json.loads(response.text)["yaml"]
+        assert 'device_name: "eink-isplay-one"' in yaml
+        assert 'display_server: "http://homeassistant.local:8123/api/eink_display/device/display-one"' in yaml
+        assert 'display_key: "test-key-one"' in yaml and 'key: "test-api"' in yaml
+        assert 'password: "test-ota"' in yaml and "!secret wifi_password" in yaml
+        assert "@@" not in yaml
 
 
 async def test_management_requires_admin(runtime, hass):

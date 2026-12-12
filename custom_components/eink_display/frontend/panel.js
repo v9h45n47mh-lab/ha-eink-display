@@ -1,6 +1,6 @@
 import {UI_CSS, UI_VERSION, navigation, section, row, iconButton, button, toggle, field, selectField, combobox, weekdayPicker, dialog, notice, versionInfo, panelHeader, bindUI, escapeHtml as escape} from './family-ui/1.18.1/family-ui.js';
 
-const VERSION = '0.8.2';
+const VERSION = '0.9.0';
 const pages = {fahrplan:'Fahrplan', wetter:'Dashboard', off:'Display aus'};
 const metrics = {temperature:'Temperatur',apparent_temperature:'Gefühlt',humidity:'Luftfeuchte',wind_speed:'Wind',wind_gust_speed:'Windböen',wind_bearing:'Windrichtung',pressure:'Luftdruck',precipitation:'Regen',uv_index:'UV-Index',illuminance:'Helligkeit',custom:'Eigener Messwert'};
 const tileKinds = {weather:'Wettermesswert',meal:'Essen heute / morgen',dishwasher:'Spülmaschinendienst',energy:'PV / Energie',entity:'Entitätswert / Hausstatus',text:'Eigener Text'};
@@ -187,14 +187,14 @@ class EinkDisplayPanel extends HTMLElement {
       section({id:'alternatives',title:'Tasten',content:
         this.input('alternative_duration','Zur Hauptansicht zurück nach … Sekunden','number',{min:60,max:3600})+
         '<p class="hint">Die alternative Ansicht wird pro Zeitintervall im Zeitplan gewählt. Weiße Tasten wechseln zwischen Hauptansicht und Alternative; die grüne Taste aktualisiert. Der nächste Programmwechsel beendet die alternative Anzeige. Im Modus Display aus sind diese Aktionen pausiert. Tastenbelegung ab Empfängerfirmware 0.3.0.</p>'})+
-      section({id:'connection',title:'Display einmalig verbinden',expanded:false,content:
-        '<p class="hint">Die Empfänger-Konfiguration einmal in ESPHome installieren. Inhalte und Zeitplan werden anschließend hier geändert.</p>' +
+      section({id:'connection',title:'Display und Firmware',expanded:false,content:
+        '<p class="hint">Für weniger Flackern die neue Empfänger-Konfiguration einmal in ESPHome installieren. Die Firmware ab 0.9.0 baut das Bild beim Start, beim Seitenwechsel und alle 30 Bildänderungen vollständig auf. Dazwischen nutzt sie Teilaktualisierungen.</p>' +
         this.input('base_url','Lokale Home-Assistant-Adresse','url',{hint:'Änderungen zuerst speichern und anschließend eine neue Empfänger-Konfiguration installieren.'}) +
         field({id:'wifi-ssid',label:'WLAN-Name (optional)',autocomplete:'off'}) +
         field({id:'wifi-password',label:'WLAN-Passwort (optional)',autocomplete:'new-password'}).replace('type="text"','type="password"') +
         '<p class="hint">WLAN-Angaben bleiben im Browser und werden nur in die heruntergeladene Datei eingesetzt. Ohne WLAN-Name werden die ESPHome-Secrets verwendet.</p>' +
         button({label:'Empfänger-Konfiguration herunterladen',action:'firmware'}) +
-        '<p class="hint">Beim ersten Wechsel per USB installieren. Eine drahtlose Installation benötigt das bisherige OTA-Passwort.</p>'});
+        '<p class="hint">Bei einem Update die YAML im bestehenden ESPHome-Gerät ersetzen und die WLAN-Daten beibehalten. Mit passendem OTA-Passwort ist die Installation über WLAN möglich, sonst per USB.</p>'});
   }
   weatherContent() {
     const s=this.draft;

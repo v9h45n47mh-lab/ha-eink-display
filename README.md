@@ -2,7 +2,7 @@
 
 Eine lokale Home-Assistant-Integration für das **Seeed reTerminal E1001 (800 × 480)**. Fahrplan und Dashboard werden direkt als Schwarzweißbild erzeugt. Puppet, Chromium, Screenshots einer Dashboardansicht und eine zusätzliche Cloud werden nicht benötigt.
 
-**Version 0.8.2 – Dashboard ohne Überschrift und Kachelbeschriftungen.** Jede Kachel zeigt nur ein Symbol und darunter den Wert mit einheitlicher Ausgangsgröße; zu breite Texte werden automatisch kleiner. Die Essenskachel zeigt vor 13 Uhr das heutige Gericht und ab 13 Uhr das morgige. Datenquellen lassen sich direkt im Auswahlfeld nach Name oder Entitäts-ID filtern. Ein Auto-Symbol steht zusätzlich zur Auswahl. Aktuelle Wettermesswerte, Essen, Spülmaschinendienst, PV-/Energiewerte sowie Fenster- und Schlosszustände können kombiniert werden. Es gibt keine Wettervorhersage mehr. Lokale Oberfläche mit HA UI Kit 1.18.1, geprüft mit Home Assistant 2026.12.1. Die Empfängerfirmware ab 0.3.0 bleibt kompatibel; kein erneutes Flashen nötig. Details: [Prüfprotokoll](docs/validation.md).
+**Version 0.9.0 reduziert das Flackern bei häufigen Bildänderungen.** Die neue Empfängerfirmware verwendet auf derselben Seite Teilaktualisierungen. Beim Start, beim Seitenwechsel und nach jeweils 30 Bildänderungen baut das E1001 das Bild vollständig auf. Dabei kann es weiterhin kurz blinken. Für diese Funktion die [Empfängerfirmware einmal aktualisieren](#update-auf-090). Details stehen im [Prüfprotokoll](docs/validation.md).
 
 ![Fahrplan mit Beispieldaten](docs/previews/fahrplan.png)
 
@@ -10,7 +10,7 @@ Weitere Vorschauen: [Dashboard](docs/previews/dashboard.png), [Dashboard nur mit
 
 ## Bedienung
 
-Nach der Einrichtung erscheint **E-Ink Display Manager** in der Home-Assistant-Seitenleiste. Die **Übersicht** zeigt Vorschau, aktiven Inhalt und aktive Zeitregel. Im Reiter **Zeitplan** legst du Intervalle fest. Unter **Fahrplan** und **Dashboard** gestaltest du die beiden Seiten. Im Reiter **Wetter** konfigurierst du die aktuellen Wettermesswerte; hinter dem **Zahnrad** liegen Akkuquelle, Tasten-Rückkehrzeit und „Display einmalig verbinden“. Die Oberfläche verwendet das lokal mitgelieferte HA UI Kit 1.18.1. Pro Display stehen folgende Inhalte bereit:
+Nach der Einrichtung erscheint **E-Ink Display Manager** in der Home-Assistant-Seitenleiste. Die **Übersicht** zeigt Vorschau, aktiven Inhalt und aktive Zeitregel. Im Reiter **Zeitplan** legst du Intervalle fest. Unter **Fahrplan** und **Dashboard** gestaltest du die beiden Seiten. Im Reiter **Wetter** konfigurierst du die aktuellen Wettermesswerte; hinter dem **Zahnrad** liegen Akkuquelle, Tasten-Rückkehrzeit und „Display und Firmware“. Die Oberfläche verwendet das lokal mitgelieferte HA UI Kit 1.18.1. Pro Display stehen folgende Inhalte bereit:
 
 - **Fahrplan:** die vorhandene VRN-Schulbahn-Entität. Linie, Abfahrt, Ankunft, Gleise, Verspätung und Ausfall; Bahnhöfe in normaler Schrift, Linie und Abfahrt fett.
 - **Dashboard:** bis zu sechs Kacheln mit frei wählbarer Quelle, Beschriftung und Symbol. Wetter zeigt ausschließlich aktuelle Messwerte, ohne Vorhersage oder abgeleiteten Wetterzustand.
@@ -65,14 +65,14 @@ Alternativ den Ordner `custom_components/eink_display` nach `/config/custom_comp
 
 Das E1001 braucht weiterhin eine Gerätefirmware, die WLAN und das Panel ansteuert. Hier übernimmt das eine kleine ESPHome-Empfängerfirmware. **Der normale Betrieb benötigt weder den laufenden ESPHome Device Builder noch Puppet.** Firmwareupdates lassen sich später weiterhin über ESPHome durchführen.
 
-1. In der Seitenleistenansicht **Zahnrad → Display einmalig verbinden** öffnen.
+1. In der Seitenleistenansicht **Zahnrad → Display und Firmware** öffnen.
 2. Optional WLAN-Name und Passwort eingeben. Sie werden ausschließlich im Browser in die heruntergeladene Datei eingesetzt. Alternativ die vorhandenen ESPHome-Secrets `wifi_ssid` und `wifi_password` verwenden.
 3. **Empfänger-Konfiguration herunterladen** wählen.
 4. Die YAML-Datei in ESPHome Device Builder importieren oder den Inhalt in eine neue Gerätekonfiguration einsetzen.
 5. Einmal installieren. Beim Umstieg von einer bisherigen Firmware am einfachsten **per USB**. Für eine drahtlose Erstinstallation muss das OTA-Passwort noch zu der derzeit auf dem Display installierten Firmware passen; danach gilt das Passwort aus der neuen Datei.
 6. Im Manager prüfen, ob **Display zuletzt verbunden** und anschließend **Bild vom Gerät bestätigt** erscheinen.
 
-Inhalte, Schriftgröße, Seiten und Zeitplan werden anschließend ausschließlich in Home Assistant geändert. Bei Änderungen der HA-Serveradresse, des Geräteschlüssels oder neuen Gerätefunktionen muss die Empfängerkonfiguration angepasst werden. Die Empfängerfirmware ab 0.3.0 meldet den Akkustand und verwendet die unten beschriebene Tastenbelegung. Für 0.8.2 ist kein weiteres Firmwareupdate nötig. Mit älterer Firmware kann für die Akkuanzeige ein vorhandener HA-Sensor gewählt werden; für die neue Tastenbelegung ist weiterhin ein Firmwareupdate nötig.
+Inhalte, Schriftgröße, Seiten und Zeitplan werden anschließend ausschließlich in Home Assistant geändert. Bei Änderungen der HA-Serveradresse, des Geräteschlüssels oder neuen Gerätefunktionen muss die Empfängerkonfiguration angepasst werden. Die Empfängerfirmware ab 0.3.0 meldet den Akkustand und verwendet die unten beschriebene Tastenbelegung. Die Teilaktualisierung ist ab Empfängerfirmware 0.9.0 aktiv. Mit älterer Firmware kann für die Akkuanzeige ein vorhandener HA-Sensor gewählt werden; für die neue Tastenbelegung ist weiterhin ein Firmwareupdate nötig.
 
 Die YAML-Datei enthält einen nur für dieses Display gültigen Zugriffsschlüssel, eine ESPHome-API-Verschlüsselung und ein OTA-Passwort. Nicht öffentlich hochladen. Für die HA-Bilder ist kein weitreichendes Home-Assistant-Zugriffstoken erforderlich. Die Geräteendpunkte akzeptieren ausschließlich den passenden `X-Eink-Key`-Header.
 
@@ -111,7 +111,7 @@ Die Bildintervalle ändern **nicht** die Aktualisierungsintervalle der Quelldate
 - **Dashboard:** liest bei jeder Bilderzeugung nur die ausgewählten aktuellen HA-Zustände. Wettermesswerte kommen aus den konfigurierten Sensoren bzw. aktuellen Wetterattributen; es gibt keine Vorhersageabrufe. Essen wird nach dem lokalen Datum ausgewählt, ab 13 Uhr für den Folgetag, der Spülmaschinendienst aus der Zuständigkeitsentität gelesen. Die Datenquellen aktualisieren sich weiterhin in ihren eigenen Integrationen.
 - **Feiertage/Ferien:** `calendar.get_events` prüft den gemeinsamen Kalender für die Zeitplanausnahmen; Termine werden nicht als eigene Seite angezeigt.
 
-Beim Fahrplan zeigt **Stand: HH:MM** den letzten erfolgreichen VRN-Datenabruf in der HA-Zeitzone, ohne Datum. Die Mitte zeigt ausschließlich den optional markierten Wettermesswert; ohne Auswahl bleibt sie leer. Fehlt die Abrufzeit, erscheint **Stand: –**. Der zusätzliche Wettermesswert wird bei der nächsten regulären Fahrplan-Bildaktualisierung aus Home Assistant gelesen; er löst keine eigenen Anbieter- oder Vorhersageabrufe aus. Bei fehlendem Wert erscheint die Beschriftung mit **–**. **Stand** bleibt die VRN-Abrufzeit und ist kein Zeitstempel des Wettermesswerts. Beim Dashboard bezeichnet **Stand** weiterhin die Bilderzeugung. „Bahnhof“ wird in Abfahrts- und Zielnamen zu „Bhf“ abgekürzt; S-Bahn-Bezeichnungen werden kompakt ohne Zugnummernzusatz dargestellt, doppelte Linien entfernt. **Bild vom Gerät bestätigt** bestätigt, dass die Empfängerfirmware das Bild geladen und den Zeichenbefehl ausgeführt hat. Es ist keine optische Überprüfung des Panels.
+Beim Fahrplan zeigt **Stand: HH:MM** den letzten erfolgreichen VRN-Datenabruf in der HA-Zeitzone, ohne Datum. Die Mitte zeigt ausschließlich den optional markierten Wettermesswert; ohne Auswahl bleibt sie leer. Fehlt die Abrufzeit, erscheint **Stand: –**. Der zusätzliche Wettermesswert wird bei der nächsten regulären Fahrplan-Bildaktualisierung aus Home Assistant gelesen; er löst keine eigenen Anbieter- oder Vorhersageabrufe aus. Bei fehlendem Wert erscheint die Beschriftung mit **–**. **Stand** bleibt die VRN-Abrufzeit und ist kein Zeitstempel des Wettermesswerts. Beim Dashboard bezeichnet **Stand** weiterhin die Bilderzeugung. „Bahnhof“ wird in Abfahrts- und Zielnamen zu „Bhf“ abgekürzt; S-Bahn-Bezeichnungen werden kompakt ohne Zugnummernzusatz dargestellt, doppelte Linien entfernt. **Bild vom Gerät bestätigt** bestätigt, dass die Empfängerfirmware das Bild geladen hat. Ab Firmware 0.9.0 wartet das Gerät vor der Bestätigung zusätzlich auf den Abschluss der Treiberaktualisierung. Es ist keine optische Überprüfung des Panels.
 
 ## Tasten und Automationen
 
@@ -159,11 +159,22 @@ Eine Architekturübersicht und das kleine Geräteprotokoll stehen in [docs/archi
 
 Die Änderungen stehen im [Releaseumfang](docs/ROADMAP.md). Weitere Ansichten sind noch nicht definiert.
 
-### Update auf 0.8.2
+### Update auf 0.9.0
 
-In HACS auf **0.8.2** aktualisieren und Home Assistant neu starten. Die bisherige Wetteransicht heißt nun **Dashboard**. Bestehende Zeitpläne und Tastenansichten bleiben zugeordnet; interne Seitenschlüssel bleiben kompatibel. Falls eigene Automationen die Auswahloption `Wetter` an `select.select_option` senden, diese auf `Dashboard` ändern.
+1. **E-Ink Display Manager** in HACS aktualisieren und Home Assistant neu starten.
+2. Im Manager das bestehende Display auswählen. Unter **Zahnrad → Display und Firmware** die **Empfänger-Konfiguration herunterladen**. Die Datei enthält die vorhandenen Geräte-, API- und OTA-Zugangsdaten dieses Eintrags. Wer keine WLAN-Secrets nutzt, trägt vor dem Download das WLAN erneut ein oder übernimmt es aus der bisherigen Datei.
+3. Im ESPHome Device Builder die bisherige YAML sichern, den Inhalt beim bestehenden Gerät durch die neue YAML ersetzen und speichern. Die Konfiguration wurde mit ESPHome 2026.11.2 geprüft. Bei übereinstimmendem OTA-Passwort über WLAN installieren, andernfalls per USB.
+4. Zum Prüfen auf dem Dashboard zwei unterschiedliche Messwerte oder Zeitstände abwarten. Bei einem Wechsel auf den Fahrplan ist ein kurzes Blinken normal. Das nächste geänderte Bild auf derselben Seite sollte deutlich ruhiger erscheinen.
 
-Vorhersage-, Layout- und Seitentiteloptionen entfallen. Die Essenskachel wechselt um 13 Uhr auch bei längerem Bildintervall automatisch auf morgen; um Mitternacht gilt wieder das heutige Gericht. Bei Display aus bleibt die Anzeige leer. Alle bestehenden Stationssensoren und die optionale Fahrplan-Fußzeile bleiben erhalten. Die ersten bis zu vier Wettermesswerte werden als Kacheln übernommen, ergänzt um **Essen heute** und **Spülmaschinendienst**. Weitere vorhandene Wettermesswerte bleiben unter Wetter verfügbar und können unter Dashboard ausgewählt werden. Mit Empfängerfirmware ab 0.3.0 ist kein Flashen nötig.
+Die ältere Firmware funktioniert weiter und verwendet ihren bisherigen Vollrefresh. Das HACS-Update allein ändert den Bildaufbau am Gerät nicht. Die Installation der neuen Firmware lässt die gespeicherten Kacheln und Zeitpläne im Manager unberührt.
+
+Der [ESPHome-Treiber für das E1001](https://esphome.io/components/display/epaper_spi/) zählt nur tatsächliche Aktualisierungen. Zwischen zwei vollständigen Bildaufbauten liegen maximal 29 Teilaktualisierungen. Damit werden mögliche Schatten älterer Inhalte regelmäßig entfernt. Ein Seitenwechsel startet die Zählung neu. „Display aus“ wird einmal weiß gezeichnet und bleibt danach ruhig.
+
+### Beim Umstieg von vor 0.8.0
+
+Die bisherige Wetteransicht heißt nun **Dashboard**. Bestehende Zeitpläne und Tastenansichten bleiben zugeordnet; interne Seitenschlüssel bleiben kompatibel. Falls eigene Automationen die Auswahloption `Wetter` an `select.select_option` senden, diese auf `Dashboard` ändern.
+
+Vorhersage-, Layout- und Seitentiteloptionen entfallen. Die Essenskachel wechselt um 13 Uhr auch bei längerem Bildintervall automatisch auf morgen; um Mitternacht gilt wieder das heutige Gericht. Bei Display aus bleibt die Anzeige leer. Alle bestehenden Stationssensoren und die optionale Fahrplan-Fußzeile bleiben erhalten. Die ersten bis zu vier Wettermesswerte werden als Kacheln übernommen, ergänzt um **Essen heute** und **Spülmaschinendienst**. Weitere vorhandene Wettermesswerte bleiben unter Wetter verfügbar und können unter Dashboard ausgewählt werden.
 
 ### Frühere Änderung in 0.6.0
 
